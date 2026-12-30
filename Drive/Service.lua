@@ -987,7 +987,21 @@ end
 W.Listen("DRIVE_STATE", function() if DR.LastRide() then DR.CheckLastRide() end end)
 W.Listen("DRIVE_REMOVED", function() if DR.LastRide() then DR.CheckLastRide() end end)
 
--- The price (copper), clamped to Wuber's lowest fare. Returns the price, and true when clamped.
+-- Wuber lets nobody go under 1g: a driver who sets less is told that Wuber users may not book them. The price stays as typed.
+DR.WUBER_FLOOR = 10000
+local LOW_PRICE = "WYFT_LOW_PRICE"
+local function warnLowPrice()
+	local dialogs, show = rawget(_G, "StaticPopupDialogs"), rawget(_G, "StaticPopup_Show")
+	if type(dialogs) ~= "table" or type(show) ~= "function" then return end
+	dialogs[LOW_PRICE] = {
+		text = W.L["Wyft also advertises to Wuber users. Wuber sets a price minimum of 1g, so you might lose clients with a lower price."],
+		button1 = W.L["Got it"],
+		timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
+	}
+	pcall(show, LOW_PRICE)
+end
+
+-- The price (copper), clamped to the lowest fare. Returns the price, and true when clamped.
 function DR.SetPrice(copper)
 	copper = tonumber(copper)
 	if not copper or copper ~= copper then return DR.char().price, false end
@@ -996,10 +1010,12 @@ function DR.SetPrice(copper)
 	local clamped = copper < min
 	if clamped then copper = min end
 	copper = math.min(99999999, copper)
+	local before = tonumber(DR.char().price)
 	DR.char().price = copper
 	DR.SendConfig()
 	W.Fire("SETTINGS", "price")
 	DR.Changed()
+	if copper < DR.WUBER_FLOOR and copper ~= before then warnLowPrice() end
 	return copper, clamped
 end
 

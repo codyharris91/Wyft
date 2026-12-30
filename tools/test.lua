@@ -217,5 +217,21 @@ do
 	W.drivers = { [two.key] = two } S.noteNamed(two.key, 1)
 	ok("both: heard on both is still Wyft's", select(2, S.named()) == 1)
 end
+-- a price under 1g tells the driver once that Wuber users may not book it
+do
+	local function ok(label, good) if not good then failed = failed + 1 end print((good and "ok   " or "FAIL ") .. label) end
+	local DR, shown, text = W.Drive, 0, nil
+	local keep = { DR.char, DR.SendConfig, DR.Changed, rawget(_G, "StaticPopup_Show") }
+	local ch = { price = 20000 }
+	DR.char, DR.SendConfig, DR.Changed = function() return ch end, function() end, function() end
+	StaticPopup_Show = function(name) shown = shown + 1 text = StaticPopupDialogs[name].text return {} end
+	local function set(copper) shown = 0 DR.SetPrice(copper) return shown end
+	ok("low price: 1g says nothing", set(10000) == 0)
+	ok("low price: 99s warns", set(9900) == 1 and text:find("Wuber", 1, true) ~= nil and text:find("1g", 1, true) ~= nil)
+	ok("low price: the price is kept as typed", ch.price == 9900)
+	ok("low price: saving the same price again says nothing", set(9900) == 0)
+	ok("low price: free warns", set(0) == 1 and ch.price == 0)
+	DR.char, DR.SendConfig, DR.Changed, StaticPopup_Show = keep[1], keep[2], keep[3], keep[4]
+end
 if W.lastError then failed = failed + 1 print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)
