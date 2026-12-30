@@ -683,6 +683,82 @@ local function steady(seg)
 	return seg
 end
 
+-- The station clock belongs to this window. Crew payments alone cannot
+-- tell us how long another window was open.
+local function paintDestinations(s, parent, y, days, scope)
+	local rows = scope == "me" and dr("DestinationEarnings", days, s.destSort)
+	local card = s.destCard
+	if type(rows) ~= "table" or #rows == 0 then
+		if card then card:Hide() end
+		return y
+	end
+	local w = (s.side and parent == s.side.content) and SIDE_W or INNER
+	if not card then
+		card = T.Card(parent, w, 80, { colour = "card", radius = 14, shadow = false })
+		s.destCard = card
+		card.title = T.Text(card, "body", "white", "LEFT", "bold")
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -10)
+		card.title:SetText(W.L["By destination"])
+		card.sort = T.Segmented(card, {
+			{ value = "rate", label = W.L["Gold per open hour"], tip = W.L["Sort by gold per open hour."] },
+			{ value = "copper", label = W.L["Total gold"], tip = W.L["Sort by total gold including tips."] },
+		}, "rate", function(v) s.destSort = v s.update() end, math.min(INNER, SIDE_W) - 28, 26, { byLabel = true })
+		card.sort:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -34)
+		steady(card.sort)
+		card.rows = {}
+	end
+	if card:GetParent() ~= parent then card:SetParent(parent) end
+	card:SetWidth(w)
+	card:Show()
+	local function line(label, side, x, top, width, value)
+		label:ClearAllPoints()
+		label:SetPoint(side, card, side, x, -top)
+		label:SetWidth(width)
+		label:SetText(value)
+		label:Show()
+	end
+	local offset = 72
+	for i, data in ipairs(rows) do
+		local row = card.rows[i]
+		if not row then
+			row = {
+				name = T.Text(card, "sub", "white", "LEFT", "bold"),
+				rate = T.Text(card, "sub", "gold", "RIGHT", "bold"),
+				detail = T.Text(card, "caption", "muted", "LEFT", "regular"),
+			}
+			D.WrapLines(row.detail, 3)
+			card.rows[i] = row
+		end
+		local rate = "—"
+		if data.rate then
+			local value = gph(data.rate)
+			if data.rate >= 10000 then
+				local gold = ("%.1f"):format(data.rate / 10000):gsub("%.0$", "")
+				value = W.Locale.Decimal(gold) .. "g"
+			end
+			rate = W.Lf("%s/hr", value)
+		end
+		line(row.name, "TOPLEFT", 14, offset, w - 136, data.name)
+		line(row.rate, "TOPRIGHT", -14, offset, 102, rate)
+		local rides = data.rides == 1 and W.L["1 paid ride"] or W.Lf("%d paid rides", data.rides)
+		local detail = W.Lf("%d min open · %s · %s total · %s tips",
+			data.open, rides, earned(data.copper), earned(data.tips))
+		if data.open < ENOUGH then detail = detail .. " · " .. W.L["Under 30 min open"] end
+		line(row.detail, "TOPLEFT", 14, offset + 19, w - 28, detail)
+		offset = offset + 19 + math.max(14, math.ceil(N(row.detail:GetStringHeight()) or 14)) + 12
+	end
+	for i = #rows + 1, #card.rows do
+		local row = card.rows[i]
+		row.name:Hide()
+		row.rate:Hide()
+		row.detail:Hide()
+	end
+	card:SetHeight(offset)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD, -y)
+	return y + offset + 12
+end
+
 -- narrow Earnings is taller than its view: "Scroll for more" over the bottom
 -- edge until the bottom is in view (the soft fade alone read as a cut-off pill). Never takes the mouse.
 local dataVer = 0 -- bumped when anything the page's words come from changes (the lift's stamp)
@@ -1180,6 +1256,7 @@ D.screens.earnings = function(parent)
 				local pad = applyStrip(s, c, ly + (N(s.reset:GetHeight()) or 30), ly + 40)
 				s.scroll:SetContentHeight(ly + 40 + pad)
 			end
+			y = paintDestinations(s, rc, y, days, scope)
 			-- (2.3) the crew's casts and clicks this shift (Crew view; unfolded: always, with the
 			-- shares), the rainchecks given
 			-- (2.3.2, S4) folded too: the fair split with its shares, as unfolded
@@ -1219,6 +1296,7 @@ D.screens.earnings = function(parent)
 			s.reset:Hide()
 			D.PaintIou(s, c, 0, since(s.range))
 			local y = 2 + (N(dash:GetHeight()) or 144) + 12
+			y = paintDestinations(s, c, y, days, scope)
 			y = paintGoalRow(s, c, y, INNER, 12)
 			y = D.PaintCut(s, c, y, true, true) -- (#174) a clicker's own share this shift (nothing for the captain)
 			y = paintThanks(s, c, y)
