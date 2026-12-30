@@ -91,4 +91,29 @@ assert(dr.DestinationEarnings(1)[1].rate == 0, "open but idle")
 clock = clock + 121 * 86400
 dr.LogPrune()
 assert(next(log.destinations) == nil, "old buckets pruned")
+-- the driver typed "Org": the minutes go under the station's own name, as the payment does
+dr.Stations = function() return { { place = "Orgrimmar", open = true }, { place = "Ratchet", open = false } } end
+places, customer = { "Org" }, { station = "Orgrimmar", forPlace = "Org", price = 50000 }
+advance(60)
+pay(50000)
+rows = dr.DestinationEarnings(1)
+assert(#rows == 1 and rows[1].name == "Orgrimmar" and rows[1].open == 60 and rows[1].rate == 50000, "a typed name is not a second place")
+
+-- away from any station a listed place still has one name, however it was typed
+W.ExactPlace = function(name) if name == "Org" or name == "Orgrimmar" then return { name = "Orgrimmar" } end end
+dr.Stations = function() return {} end
+customer = { forPlace = "Org", price = 50000 }
+advance(60)
+pay(50000)
+rows = dr.DestinationEarnings(1)
+assert(#rows == 1 and rows[1].open == 120 and rows[1].copper == 100000, "a typed alias is the listed place")
+
+-- a rider who left the list a moment ago and pays now: the payment brings their row along
+local gone = { station = "Orgrimmar", price = 50000, paid = 50000 }
+customer = nil
+W.Fire("DRIVE_PAID", "Rider", 50000, 0, "driver", true, "t", 50000, gone)
+rows = dr.DestinationEarnings(1)
+assert(rows[1].copper == 150000 and rows[1].rides == 3, "a departed rider's payment counts")
+W.Fire("DRIVE_PAID", "Stranger", 50000, 0, "driver", true, "t")
+assert(dr.DestinationEarnings(1)[1].copper == 150000, "a gift from a stranger is no destination's")
 print("Destination earnings tests passed")

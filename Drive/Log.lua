@@ -524,14 +524,22 @@ end
 
 local function placeName(place)
 	if type(place) ~= "string" then return nil end
-	local name = field(place, 40)
+	-- (a listed place has one name here, however the driver typed it)
+	local listed = W.ExactPlace and W.ExactPlace(place)
+	local name = field(type(listed) == "table" and listed.name or place, 40)
 	if name ~= "" and name ~= "Unknown" and name ~= "our spot" then return name end
 end
 
 local function servedPlaces()
 	local ok, places = pcall(DR.ServedPlaces)
-	if ok and type(places) == "table" then return places end
-	return {}
+	if not ok or type(places) ~= "table" then return {} end
+	-- the open stations' own names, which riders' rows carry (c.station): ServedPlaces may answer with the driver's typed one
+	local okS, stations = pcall(DR.Stations)
+	local open = {}
+	for _, st in ipairs(okS and type(stations) == "table" and stations or {}) do
+		if st.open and placeName(st.place) then open[#open + 1] = st.place end
+	end
+	return #open > 0 and open or places
 end
 
 local function destinationMinute(l, k)
@@ -668,9 +676,10 @@ end
 -- gold counted from a hand mark, per ride row, still to be covered by a later trade (HUNT-45)
 local handPaid = setmetatable({}, { __mode = "k" })
 
--- DRIVE_PAID: name, copper, tip, cashierKey, mine, how ("t" traded | "m" by hand), price
+-- DRIVE_PAID: name, copper, tip, cashierKey, mine, how ("t" traded | "m" by hand), price, row (the rider's row, also
+-- when they left the list a moment ago; nil for somebody never on it)
 -- (A keeps DR.session; D keeps the lifetime stats and the log lines)
-W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
+W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price, row)
 	if locked() then return end
 	copper = copperOf(copper)
 	tip = copperOf(tip)
@@ -706,7 +715,8 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 			if handPaid[c] <= 0 then handPaid[c] = nil end
 		end
 		st.copper = st.copper + credit
-		destinationPayment(c, credit, byHand and 0 or tip, mark)
+		local paidRow = c or row
+		destinationPayment(paidRow, credit, byHand and 0 or tip, rideMark(paidRow, copper, price))
 		if not byHand then st.tips = st.tips + tip end
 	end
 	if theirs then

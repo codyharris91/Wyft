@@ -1849,7 +1849,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	if c then c.paid = before + copper end
 	local tip = 0
 	if c and not byHand then tip = math.max(0, c.paid - price) - math.max(0, before - price) end
-	W.Fire("DRIVE_PAID", c and c.name or a, copper, tip, from, mine, byHand and "m" or "t", price)
+	W.Fire("DRIVE_PAID", c and c.name or a, copper, tip, from, mine, byHand and "m" or "t", price, c)
 	if not c then DR.Changed() return end -- a gift from somebody not on the list
 	if DR.customers[c.key] ~= c then
 		-- a rider who left a moment ago (DR.owing): the fare counts, they are not blocked
