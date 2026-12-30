@@ -62,7 +62,7 @@ local MAX_DAYS = 120
 local MAX_HOURS = 24 * MAX_DAYS
 DR.LOG_MAX_LINES, DR.LOG_MAX_DAYS = MAX_LINES, MAX_DAYS
 local LISTS = { "rides", "team", "asks", "ratings", "thanks" }
-local MAPS = { "open", "seen", "wreq", "wdec", "rivals", "raid" }
+local MAPS = { "open", "seen", "wreq", "wdec", "rivals", "raid", "destinations" }
 local MINUTE = 60
 local THANKS_DAYS = 30
 local THANKS_WINDOW = 120
@@ -515,6 +515,54 @@ function DR.Rivals()
 	return n
 end
 
+-- Local hourly totals only. Historical payments have no matching station clock,
+-- so both halves of the rate start here. Never copy rider names into this map.
+local function bucket(map, key)
+	if type(map[key]) ~= "table" then map[key] = {} end
+	return map[key]
+end
+
+local function placeName(place)
+	if type(place) ~= "string" then return nil end
+	local name = field(place, 40)
+	if name ~= "" and name ~= "Unknown" and name ~= "our spot" then return name end
+end
+
+local function servedPlaces()
+	local ok, places = pcall(DR.ServedPlaces)
+	if ok and type(places) == "table" then return places end
+	return {}
+end
+
+local function destinationMinute(l, k)
+	local seen = {}
+	for _, place in ipairs(servedPlaces()) do
+		local name = placeName(place)
+		if name and not seen[name] then
+			seen[name] = true
+			local row = bucket(bucket(l.destinations, k), name)
+			row.open = (tonumber(row.open) or 0) + 1
+		end
+	end
+end
+
+local function destinationPayment(c, credit, tip, mark)
+	if credit <= 0 or not c or c.crewRide then return end
+	-- Prefer the booked station, including when a rider pays after we move.
+	-- Never guess which of several open stations received an unassigned fare.
+	local name = placeName(c.station) or placeName(c.forPlace)
+	if not name then
+		local places = servedPlaces()
+		if #places == 1 then name = placeName(places[1]) end
+	end
+	local l = name and log()
+	if not l then return end
+	local row = bucket(bucket(l.destinations, hourKey(now())), name)
+	row.copper = (tonumber(row.copper) or 0) + credit
+	row.tips = (tonumber(row.tips) or 0) + math.min(credit, tip)
+	if mark == "1" then row.rides = (tonumber(row.rides) or 0) + 1 end
+end
+
 local lastMinute -- GetTime() of the last minute counted
 
 local function minute()
@@ -522,7 +570,10 @@ local function minute()
 	if not l then return end
 	local k = hourKey(now())
 	l.seen[k] = (tonumber(l.seen[k]) or 0) + 1
-	if isOpen() then l.open[k] = (tonumber(l.open[k]) or 0) + 1 end
+	if isOpen() then
+		l.open[k] = (tonumber(l.open[k]) or 0) + 1
+		destinationMinute(l, k)
+	end
 	DR.LogRivals(DR.Rivals())
 	changed()
 end
@@ -630,6 +681,7 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	local me = W.myKey or W.Key(W.Me())
 	-- marked paid for the summoner who got the gold (no Wuber there): their ride and their gold, not mine
 	local theirs = mine and byHand and payee and payee ~= me
+	local mark = rideMark(c, copper, price)
 	local st = stats()
 	if mine and st and not theirs then
 		local pk = W.Key(name)
@@ -654,9 +706,9 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 			if handPaid[c] <= 0 then handPaid[c] = nil end
 		end
 		st.copper = st.copper + credit
+		destinationPayment(c, credit, byHand and 0 or tip, mark)
 		if not byHand then st.tips = st.tips + tip end
 	end
-	local mark = rideMark(c, copper, price)
 	if theirs then
 		DR.LogTeamRide(copper > 0 and copper or copperOf(price), (c and c.name) or name, payee, payee, mark)
 	elseif mine and c and c.guildHouse and not byHand then
@@ -752,6 +804,7 @@ function DR.ResetEarnings()
 		end
 		local l = d.log
 		if type(l) == "table" then
+			l.destinations = {}
 			local rn = type(l.rides) == "table" and #l.rides or 0
 			local tn = type(l.team) == "table" and #l.team or 0
 			if rn > 0 or tn > 0 or l.earningsReset ~= nil then
@@ -946,6 +999,40 @@ local function sinceOf(days)
 	return t - math.floor(tonumber(days)) * 86400
 end
 DR.LogSince = sinceOf
+
+-- Like Hours, use local hour buckets for both time and money. A payment
+-- before the first minute is visible, but has no hourly rate yet.
+function DR.DestinationEarnings(days, sortBy)
+	local l = log()
+	local rows, totals = {}, {}
+	if not l then return rows end
+	local from, through = hourKey(sinceOf(days)), hourKey(now())
+	for k, places in pairs(l.destinations) do
+		if type(k) == "string" and k >= from and k <= through and type(places) == "table" then
+			for place, data in pairs(places) do
+				local name = placeName(place)
+				if name and type(data) == "table" then
+					local row = bucket(totals, name)
+					for _, key in ipairs({ "open", "rides", "tips", "copper" }) do
+						row[key] = (row[key] or 0) + copperOf(data[key])
+					end
+				end
+			end
+		end
+	end
+	for name, row in pairs(totals) do
+		row.name = name
+		if row.open > 0 then row.rate = row.copper * 60 / row.open end
+		rows[#rows + 1] = row
+	end
+	local key = sortBy == "copper" and "copper" or "rate"
+	table.sort(rows, function(a, b)
+		local x, y = a[key] or -1, b[key] or -1
+		if x ~= y then return x > y end
+		return a.name < b.name
+	end)
+	return rows
+end
 
 -- each ride line: at, copper, name, dest, how, price (price 0 when an old line has none).
 -- When `reset` and `resetKey` are passed, lines predating the earnings reset report copper = 0.
