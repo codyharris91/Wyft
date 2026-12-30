@@ -135,8 +135,9 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 			return
 		end
 	end
-	local onWuber = chan == "CHANNEL" and not viaComm and W.IsWuberChannel ~= nil
-		and W.IsWuberChannel(chanName and chanName ~= "" and chanName or W.Mod("Net.ChannelSlots").nameOf(nil, localID))
+	local onName = chan == "CHANNEL" and not viaComm and (chanName and chanName ~= "" and chanName or W.Mod("Net.ChannelSlots").nameOf(nil, localID)) or nil
+	local onWuber = onName ~= nil and W.IsWuberChannel ~= nil and W.IsWuberChannel(onName)
+	if onWuber then W.WuberHeard(onName) end -- (somebody's words came over it: the name works)
 	if key == myKey() and onWuber then return end -- (our copy: no word on our own channel)
 	if key == myKey() then -- our own echo
 		if viaComm then

@@ -233,5 +233,64 @@ do
 	ok("low price: free warns", set(0) == 1 and ch.price == 0)
 	DR.char, DR.SendConfig, DR.Changed, StaticPopup_Show = keep[1], keep[2], keep[3], keep[4]
 end
+-- Wuber's channel is followed: a name that refuses the player, never answers or swallows messages is passed over for the next
+do
+	local function ok(label, good) if not good then failed = failed + 1 end print((good and "ok   " or "FAIL ") .. label) end
+	local S, B, Sc = W.Mod("Net.ChannelSlots"), W.Mod("Net.Base"), W.Mod("Net.Beacons")
+	local keep = { GetTime, GetChannelName, JoinTemporaryChannel, LeaveChannelByName, S.tester, W.OnNetwork, B.fb.qAt, GetChannelList }
+	local clock, id, shut, on, driving = 90000, {}, {}, true, true
+	GetTime = function() return clock end
+	GetChannelList = function() end
+	GetChannelName = function(n) return id[n] or 0 end
+	JoinTemporaryChannel = function(n) if not shut[n] then id[n] = 4 end end
+	LeaveChannelByName = function(n) id[n] = nil end
+	W.OnNetwork = function() return on end
+	S.tester = function() return driving end
+	local function tick(s) clock = clock + (s or 10) W.ListenWuber() end
+	local function where() local out = {} for n in pairs(id) do out[#out + 1] = n end table.sort(out) return table.concat(out, ",") end
+	local function fresh() on = false W.ListenWuber() clock, id, shut, on = clock + 100000, {}, {}, true W.ListenWuber() end
+	fresh()
+	ok("follow: starts on the first name (" .. where() .. ")", where() == "WuberRideH")
+	id.WuberRideH = 4 W.WuberRefused("4. WuberRideH") tick(0)
+	ok("follow: refused, on to the next (" .. where() .. ")", where() == "WuberLiftH" and W.WuberChannel() == "WuberLiftH")
+	ok("follow: a late refusal of the old name moves nothing", not W.WuberRefused("WuberRideH") and W.WuberChannel() == "WuberLiftH")
+	ok("follow: messages on either name are Wuber's", W.IsWuberChannel("WuberRideH") and W.IsWuberChannel("4. WuberLiftH") and not W.IsWuberChannel("WyftLiftH") and not W.IsWuberChannel("WuberLiftA") and not W.IsWuberChannel("WuberFooH"))
+	tick(400)
+	ok("follow: back to the first name after a while (" .. where() .. ")", where() == "WuberRideH")
+	fresh() on = false W.ListenWuber() id, shut = {}, { WuberRideH = true, WuberLiftH = true } clock = clock + 100000 on = true
+	tick(0) tick(2) ok("follow: a join gets time to be answered", W.WuberChannel() == "WuberRideH")
+	tick(10) tick(10) tick(10)
+	ok("follow: no answer, past both (" .. where() .. ")", where() == "WuberRoadH")
+	fresh()
+	W.WuberSent("WuberRideH", true) clock = clock + 5 W.WuberHeard("WuberRideH") W.WuberSent("WuberRideH", true) tick(20)
+	ok("follow: one unheard message is no reason to leave", where() == "WuberRideH")
+	W.WuberSent("WuberRideH", true) tick(20)
+	ok("follow: two that nobody hears are (" .. where() .. ")", where() == "WuberLiftH")
+	fresh() B.channelSent(false, "WuberRideH", true) ok("follow: a send before the join is answered counts for nothing", W.WuberChannel() == "WuberRideH")
+	clock = clock + 30 B.channelSent(false, "WuberRideH", true) tick(0)
+	ok("follow: 'not in that channel' moves on (" .. where() .. ")", where() == "WuberLiftH")
+	-- a rider goes where Wuber's drivers say they speak; a driver keeps to the first name that works, as Wuber's do
+	local function says(name, place, ver)
+		local d = driver(name, 100) d.heard = clock B.fb.qAt = B.fb.qAt or {} B.fb.qAt[d.key] = clock
+		local f = {} for i = 1, 27 do f[i] = "" end f[11], f[27] = ver, tostring(place)
+		Sc.scaleHeard(d, f, "WHISPER")
+	end
+	driving = false fresh()
+	says("Named One", 4, "3.0.3") tick()
+	ok("follow: one driver's word moves nobody", where() == "WuberRideH")
+	says("Named Wyft", 4, W.VERSION) tick()
+	ok("follow: a Wyft driver's place is on Wyft's own list", where() == "WuberRideH")
+	says("Named Two", 4, "3.0.2") tick()
+	ok("follow: a rider goes where two say (" .. where() .. ")", where() == "WuberTripH")
+	driving = true tick()
+	ok("follow: an open driver is on the first name (" .. where() .. ")", where() == "WuberRideH")
+	-- every name shut: never more than one join a look, and never another channel left behind
+	fresh() on = false W.ListenWuber() id = {} for _, w in ipairs(W.Mod("Net.Channels").CHK.WORDS) do shut["Wuber" .. w .. "H"] = true end
+	on = true local joins = 0 JoinTemporaryChannel = function() joins = joins + 1 end
+	for _ = 1, 30 do tick() end
+	ok("follow: all shut, at most a join a look (" .. joins .. ")", joins <= 30 and joins >= 12 and where() == "")
+	on = false W.ListenWuber()
+	GetTime, GetChannelName, JoinTemporaryChannel, LeaveChannelByName, S.tester, W.OnNetwork, B.fb.qAt, GetChannelList = unpack(keep, 1, 8)
+end
 if W.lastError then failed = failed + 1 print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)

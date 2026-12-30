@@ -362,12 +362,15 @@ BeaconsMod.scaleHeard = function(d, f, via)
 	-- (the community's D comes here too and is not held to that)
 	local fb = BaseMod.fb
 	if via == "WHISPER" and (type(fb) ~= "table" or type(fb.qAt) ~= "table" or not fb.qAt[d.key]) then return end
+	-- (every Wyft sends the version it was forked at: another one is Wuber's, and so is the place it names)
+	if i and W.WuberNamed and (f[11] or "") ~= "" and f[11] ~= W.WireVersion() then return W.WuberNamed(d.key, i) end
 	if i and SlotsMod.noteNamed then SlotsMod.noteNamed(d.key, i) end
 end
 
 -- The ring layer's expiry pass: a row last heard on a name of the walk lives K.TTL s since then (false: today's rule).
 function Mod.lives(d, t)
-	local wuber = type(d) == "table" and d.chanOn and W.WuberChannel and d.chanOn[(W.WuberChannel() or ""):lower()]
+	local wuber = false
+	for n in pairs(type(d) == "table" and d.chanOn or {}) do wuber = wuber or W.IsWuberChannel ~= nil and W.IsWuberChannel(n) end
 	if type(d) ~= "table" or not d.chanAt or not (d.chanPlace or wuber) then return false end -- (WuberNet: no place, today's rule)
 	if not (SlotsMod.on and SlotsMod.on()) then return false end
 	if t - d.chanAt > K.TTL then return false end

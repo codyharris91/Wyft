@@ -805,7 +805,7 @@ function W.CopyToWuber(kind, ...)
 	local args = { n = select("#", ...), ... }
 	local name = W.WuberCopyOn and W.WuberCopyOn(kind, args)
 	if not name then return false end
-	if kind == "D" and args[27] and args[27] ~= "" then args[27] = "1" end -- (the place on Wuber's walk, not on ours)
+	if kind == "D" and args[27] and args[27] ~= "" then args[27] = tostring(select(2, W.WuberChannel())) end -- (the place on Wuber's walk, not on ours)
 	return enqueue("CHANNEL", nil, kind, W.Encode(kind, unpack(args, 1, args.n)), "wuber:" .. (COALESCE[kind] or "beacon"), nil, nil, nil, name)
 end
 

@@ -41,7 +41,7 @@ local function netMod(name) return type(W.modules) == "table" and W.modules[name
 local function ours(name)
 	name = name:lower():gsub("^%d+%.%s*", "")
 	if W.IsCommunityChannel ~= nil and W.IsCommunityChannel(nil, name) == true then return true end
-	if W.WuberChannel and name == (W.WuberChannel() or ""):lower() then return false end -- (takes a slot like any other)
+	if W.IsWuberChannel and W.IsWuberChannel(name) then return false end -- (takes a slot like any other)
 	if name:find("^wyftnet%d*$") then return true end
 	local isOurs = netMod("Net.Base").isOurChannel
 	if isOurs then return isOurs(name) == true end

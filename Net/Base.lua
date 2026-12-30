@@ -705,7 +705,7 @@ local function isOurChannel(s)
 	if not s then return false end
 	s = s:lower():gsub("^%d+%.%s*", "")
 	if s == W.CHANNEL:lower() then return true end
-	if W.WuberChannel and s == (W.WuberChannel() or ""):lower() then return true end -- (listened to: hidden too)
+	if W.IsWuberChannel and W.IsWuberChannel(s) then return true end -- (listened to: hidden too)
 	if s == MAIN_CHANNEL:lower() then return true end -- (the old name, while the walk uses another)
 	local chan = chanMod()
 	return chan.isName ~= nil and chan.isName(s) == true or stopOf(s) ~= nil
@@ -1704,7 +1704,7 @@ end
 -- name: the channel it went on (Net.Channels' tests send on a name beside W.CHANNEL); test: one of those tests.
 -- kind (2.9.19): the message's kind, for Net.ChannelSlots.
 function Mod.channelSent(accepted, name, test, kind)
-	if W.IsWuberChannel and W.IsWuberChannel(name) then return end -- (a copy: says nothing about our own channel)
+	if W.IsWuberChannel and W.IsWuberChannel(name) then return W.WuberSent(name, accepted) end -- (a copy: says nothing about our own channel)
 	local stop = test and stopOf(name)
 	if stop then return stop.sent(name, accepted) end
 	if accepted and W.Mod("Net.ChannelSlots").sent then W.Mod("Net.ChannelSlots").sent(name, kind) end -- (2.6.5: the echo time)
