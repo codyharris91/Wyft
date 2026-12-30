@@ -39,7 +39,7 @@ local problems = W.CheckModules()
 print("module problems: " .. #problems)
 for _, p in ipairs(problems) do print("  " .. p) end
 
-W.db = { bookMaxGold = 10, favs = {}, hidden = {} }
+W.db = { bookMaxGold = 10, favs = {}, hidden = {}, chars = {} }
 -- hostile setup: pretend the dearest driver holds a VIG key and we are on the founders' ruleset
 W.IsVig = function(k) return W.Key(k) == W.Key("Anita Lift") end
 W.OnFounderRuleset = function() return true end
@@ -217,5 +217,5 @@ do
 	W.drivers = { [two.key] = two } S.noteNamed(two.key, 1)
 	ok("both: heard on both is still Wyft's", select(2, S.named()) == 1)
 end
-if W.lastError then print("lastError: " .. tostring(W.lastError)) end
+if W.lastError then failed = failed + 1 print("lastError: " .. tostring(W.lastError)) end
 os.exit((failed == 0 and #problems == 0) and 0 or 1)
