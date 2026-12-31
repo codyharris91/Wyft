@@ -214,3 +214,59 @@ UI\Eats\Shop.lua
 UI\Eats\Handover.lua
 UI\Eats\Tracker.lua
 UI\Eats\Offer.lua
+
+# Notices
+# Wyft
+# Copyright (c) 2026 tidewarden (changes since the fork)
+#
+# Wyft is a modified version of Wuber 2.9.31 (https://github.com/WuberAddon/wuber).
+# Modified since 29 December 2026; every change is in the history of https://github.com/tidewarden/Wyft.
+#
+# Wuber
+# Copyright (c) 2026 Anita Lift. Licensed under the GNU General Public License, version 3 only (SPDX: GPL-3.0-only).
+#
+# Wyft is licensed under the same terms, GPL-3.0-only. The full text is in LICENSE.
+# Wyft comes with ABSOLUTELY NO WARRANTY; see sections 15 and 16 of the licence.
+# Wyft isn't made, endorsed or supported by Wuber's author.
+#
+#
+# THIRD-PARTY MATERIAL
+#
+# Polestar
+#   Copyright (c) 2026 The Polestar authors. GNU General Public License, version 3.
+#   Used in: Core/Locale.lua and the layout of Locales/ (translation code, adapted; the file's header says what
+#   changed), and the dock and zeppelin coordinates in Core/Places.lua (from Polestar's Nav/TravelData.lua, which
+#   is derived from pfQuest, MIT, and the CMaNGOS classic-db, GPL-3.0).
+#
+# Inter (Media/fonts/Inter-Regular.ttf, Inter-Medium.ttf, Inter-Bold.ttf)
+#   Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+#   SIL Open Font License, Version 1.1. The full text is in Media/fonts/OFL.txt.
+#
+# Wuber's textures (the .tga files in Media/, except Wyft's own logo art)
+#   Copyright (c) 2026 Anita Lift. Wuber publishes its textures under the MIT License, not the GPL:
+#
+#     MIT License
+#
+#     Copyright (c) 2026 Anita Lift
+#
+#     Permission is hereby granted, free of charge, to any person obtaining a copy
+#     of this software and associated documentation files (the "Software"), to deal
+#     in the Software without restriction, including without limitation the rights
+#     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+#     copies of the Software, and to permit persons to whom the Software is
+#     furnished to do so, subject to the following conditions:
+#
+#     The above copyright notice and this permission notice shall be included in all
+#     copies or substantial portions of the Software.
+#
+#     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+#     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+#     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+#     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+#     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+#     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+#     SOFTWARE.
+#
+#
+# World of Warcraft and Blizzard Entertainment are trademarks of Blizzard Entertainment, Inc. Wyft is a fan-made addon,
+# not made, endorsed or supported by Blizzard, and ships none of its art or data files.
