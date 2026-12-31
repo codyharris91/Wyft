@@ -4,7 +4,7 @@
 ## Author: tidewarden (Wyft), based on Wuber by Anita Lift
 ## X-License: GPL-3.0-only
 ## Version: 1.0.9
-## X-Curse-Project-ID: 1917434
+## X-Curse-Project-ID: 1922503
 ## X-Wago-ID: bGo5Do60
 ## IconTexture: Interface\AddOns\Wyft\Media\icon
 ## SavedVariables: WyftDB
