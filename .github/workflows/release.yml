@@ -40,6 +40,7 @@ jobs:
           fetch-depth: 0
       - uses: BigWigsMods/packager@v2
         env:
-          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          # CurseForge uploads are paused while the project is in review; put this line back to resume:
+          # CF_API_KEY: ${{ secrets.CF_API_KEY }}
           WAGO_API_TOKEN: ${{ secrets.WYFT }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
