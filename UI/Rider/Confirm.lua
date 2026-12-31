@@ -916,11 +916,11 @@ local function buildConfirm(body)
 				wb.text:SetPoint("LEFT", wb.badge, "RIGHT", 8, 0)
 				wb.text:SetPoint("RIGHT", wb, "RIGHT", -8, 0)
 				wb.text:SetWordWrap(false)
-				T.Tip(wb, W.L["WYFT HOUR"], W.L["67s cap and half-price BALLER MODE (2g 50s) locked in when your ride is accepted."])
+				T.Tip(wb, W.L["WYFT HOUR"], W.L["67s cap locked in when your ride is accepted."])
 				s.whBanner = wb
 			end
 			s.whBanner.badge:SetBadge(W.L["WYFT HOUR"], "gold")
-			s.whBanner.text:SetText(W.L["67s cap · 2g 50s BALLER"])
+			s.whBanner.text:SetText(W.L["67s cap"])
 			s.whBanner:Show()
 			blocks[#blocks + 1] = { frame = s.whBanner, h = 28 }
 		elseif s.whBanner then

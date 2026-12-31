@@ -633,48 +633,13 @@ function W.EndRide(reason)
 	return advance(r, "done")
 end
 
--- 2.8.1 BALLER MODE: per-ride +5g flat tip toggle (off until pressed; undoable before trade).
+-- BALLER MODE (+5g tip): riders can no longer switch it on. A ride that had it before the update, and riders on other
+-- versions, are still understood.
 function W.BallerOn(ride)
 	local r = ride or W.ride
 	if type(r) ~= "table" then return false end
 	if type(r.raw) == "table" then r = r.raw end
 	return r.baller == true
-end
-
-function W.SetBaller(on)
-	local r = W.ride
-	if not W.RideActive() or r.paid or r.unpaid then return false, false end
-	if (num(r.price) or 0) <= 0 and not r.guildRide then return false, false end -- (2.8.2: a guild ride may still tip)
-	local want = on and true or nil
-	if (r.baller == true) == (want == true) then return true, want == true end
-	r.baller = want
-	if not want then
-		undoBaller(r)
-	else
-		-- (2.8.2) "Show my BALLER shades" off: the driver still gets the +5g, with "0" seconds of shades (hidden: a 2.8.2
-		-- driver neither draws nor keeps them); nothing goes to the channel
-		local shadesOn = not (W.db and W.db.ballerShades == false)
-		if shadesOn and type(W.BallerMark) == "function" then W.BallerMark(myKey(), "1") end
-		if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
-			if r.wuberHour then
-				if shadesOn then W.SendTo(r.addr, "U", r.id, "1", tostring(W.BALLER_HOUR_TIP or 25000))
-				else W.SendTo(r.addr, "U", r.id, "1", "0", tostring(W.BALLER_HOUR_TIP or 25000)) end
-			else
-				if shadesOn then W.SendTo(r.addr, "U", r.id, "1") else W.SendTo(r.addr, "U", r.id, "1", "0") end
-			end
-		end
-		if shadesOn and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
-			if r.wuberHour then W.SendChannel("U", r.id, "1", tostring(W.BALLER_HOUR_TIP or 25000))
-			else W.SendChannel("U", r.id, "1") end
-		end
-	end
-	if not want and r.guildRide and landed(r) then guildWait(r) end -- (2.8.2) undone: the wait starts again
-	fireRide(r)
-	return true, want == true
-end
-
-function W.ToggleBaller()
-	return W.SetBaller(not W.BallerOn())
 end
 
 -- (2.8.2) The shades I still wear are told to the channel a little after login (time to join it) and every

@@ -122,7 +122,6 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
-	[W.L["Show my BALLER shades"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"], -- (2.8.2)
 	[W.L["Show shades on other players"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"],
 	[W.L["Show my GLOW UP"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- (2.9.0) -- the search words of a settings row
 	[W.L["Show GLOW UP on other players"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- the search words of a settings row
@@ -1792,11 +1791,7 @@ end
 -- others hear of them; other players') and GLOW UP (yours: off = tier 0 everywhere, field 30 says "0", the count keeps
 -- running; other drivers')
 local function buildOverHead(c, y)
-	-- (2.8.2) BALLER MODE's Gold Aviator Shades: yours (and whether others hear of them), and other players'
-	y = toggleRow(c, y, "ballerShades", W.L["Show my BALLER shades"], W.L["Over your head, for you and others."],
-		W.L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."], -- the row's tip
-		function() return db().ballerShades ~= false end,
-		function(on) set("ballerShades", on and true or false) end)
+	-- (2.8.2) BALLER MODE's Gold Aviator Shades over other players' heads
 	y = toggleRow(c, y, "ballerOthers", W.L["Show shades on other players"], W.L["Gold Aviator Shades over other players' heads."],
 		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
 		function() return db().ballerOthers ~= false end,

@@ -96,22 +96,12 @@ function UI.RaincheckLine(rv)
 	return W.Lf("Raincheck covers %s · nothing to pay", W.Money(math.min(cover, fare)))
 end
 
--- 2.8.1 BALLER MODE: flat +5g tip per ride (off until pressed; undoable before trade).
+-- BALLER MODE (+5g tip) can no longer be switched on; a ride booked with it before the update still counts its tip.
 function UI.BallerOn(rv)
 	local r = rv or rideView()
 	if type(r) ~= "table" then return false end
 	if type(r.raw) == "table" then return r.raw.baller == true end
 	return r.baller == true
-end
-
-function UI.ToggleBaller()
-	if type(W.ToggleBaller) ~= "function" then return false, false end
-	local ok, on = W.ToggleBaller()
-	if ok then
-		UI.Refresh(true)
-		W.Safe("trade pay", showTradePay)
-	end
-	return ok, on
 end
 
 -- (2.8.2) A guild ride on the house (the driver's gift said "g"): true when this ride view is one.

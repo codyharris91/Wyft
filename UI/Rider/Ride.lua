@@ -726,7 +726,7 @@ local function buildFound(body)
 	-- keys (or the Custom stops), then the status bar (s.action) 10 under them, the card ending 14 under the bar. band: the
 	-- band's place at the least; flightGap: the gap over the flying line; keys: band to keys; status: rows to the bar; side: the
 	-- keys' and the bar's inset; foot: under the bar; pick: the Custom stops' height and how far over the keys they start
-	s.payRows = { band = 126, flightGap = 6, keys = 10, ballerGap = 8, ballerH = 34, status = 10, side = 14, foot = 14, pick = 84, pickUp = 6, tipY = 136 }
+	s.payRows = { band = 126, flightGap = 6, keys = 10, status = 10, side = 14, foot = 14, pick = 84, pickUp = 6, tipY = 136 }
 	local function tipKey(parent, w, h)
 		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(w, h)
@@ -802,163 +802,6 @@ local function buildFound(body)
 	pick.keys = {}
 	pick:Hide()
 	s.pick = pick
-	-- 2.8.1 BALLER MODE button (per ride, off until pressed; +5g flat tip; press again to undo before trade)
-	local bBtn = T.Pill(pc, W.L["BALLER MODE"], "dark", INNER - 28, s.payRows.ballerH)
-	bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
-	bBtn.edge = T.Rounded(bBtn, "gold", 12, "BACKGROUND", -2, 1)
-	bBtn:EnableMouse(true)
-	bBtn:RegisterForClicks("LeftButtonUp")
-	function bBtn.Paint(self, on, wuberHour)
-		self.on = on and true or false
-		self.wuberHour = wuberHour and true or false
-		self:SetLabel(W.L["BALLER MODE"])
-		self:SetStyle(self.on and "primary" or "dark")
-		if self.edge then self.edge:SetColor("gold") end
-		if self.label then self.label:SetTextColor(T.RGB(self.on and "ink" or "gold")) end
-		if self.wuberHour then
-			if not self.whOld then
-				self.whOld = T.Text(self, "caption", "muted", "LEFT")
-				self.whStrike = self:CreateTexture(nil, "OVERLAY")
-				self.whStrike:SetHeight(1.5)
-				self.whNew = T.Text(self, "caption", "gold", "LEFT", "bold")
-				local fl = CreateFrame("Frame", nil, self)
-				fl:SetAllPoints(self)
-				fl:EnableMouse(false)
-				fl.bg = T.Rounded(fl, "gold", 12, "OVERLAY", 0)
-				fl:SetAlpha(0)
-				fl:Hide()
-				self.whFlash = fl
-				local ag = fl:CreateAnimationGroup()
-				local a = ag:CreateAnimation("Alpha")
-				a:SetFromAlpha(0)
-				a:SetToAlpha(0.24)
-				a:SetDuration(0.75)
-				Try(ag, "SetLooping", "BOUNCE")
-				self.whFlashAg = ag
-			end
-			local oldTxt = money(W.BALLER_TIP or 50000)
-			local newTxt = money(W.BALLER_HOUR_TIP or 25000)
-			self.whOld:SetText(oldTxt)
-			self.whNew:SetText(newTxt)
-			local cOld = self.on and "ink" or "muted"
-			local cNew = self.on and "ink" or "gold"
-			self.whOld:SetTextColor(T.RGB(cOld))
-			self.whOld:SetAlpha(self.on and 0.7 or 0.9)
-			self.whNew:SetTextColor(T.RGB(cNew))
-			local sr, sg, sb = T.RGB(cNew)
-			if self.whStrike.SetColorTexture then self.whStrike:SetColorTexture(sr, sg, sb, 0.95)
-			elseif self.whStrike.SetTexture then self.whStrike:SetTexture(sr, sg, sb, 0.95) end
-			local lw = N(Try(self.label, "GetStringWidth")) or N(T.MeasureText(W.L["BALLER MODE"], "body", "bold")) or 90
-			local ow = N(Try(self.whOld, "GetStringWidth")) or N(T.MeasureText(oldTxt, "caption")) or 18
-			local nw = N(Try(self.whNew, "GetStringWidth")) or N(T.MeasureText(newTxt, "caption", "bold")) or 40
-			local tot = lw + 8 + ow + 6 + nw
-			if self.label then
-				self.label:ClearAllPoints()
-				self.label:SetPoint("CENTER", self, "CENTER", -(tot - lw) / 2, 0)
-			end
-			self.whOld:ClearAllPoints()
-			self.whOld:SetPoint("LEFT", self.label, "RIGHT", 8, 0)
-			self.whStrike:ClearAllPoints()
-			self.whStrike:SetPoint("LEFT", self.whOld, "LEFT", -1, 0)
-			self.whStrike:SetPoint("RIGHT", self.whOld, "RIGHT", 1, 0)
-			self.whNew:ClearAllPoints()
-			self.whNew:SetPoint("LEFT", self.whOld, "RIGHT", 6, 0)
-			self.whOld:Show()
-			self.whStrike:Show()
-			self.whNew:Show()
-			local reduced = (T.ReduceMotion and T.ReduceMotion() == true) or (W.db and W.db.reduceMotion == true)
-			local whActive = type(W.WuberHourWindow) == "function" and W.WuberHourWindow() == "active"
-			if not self.on and whActive then
-				self.whFlash:Show()
-				if reduced then
-					if self.whFlashAg then Try(self.whFlashAg, "Stop") end
-					self.whFlash:SetAlpha(0.24)
-				else
-					if not (self.whFlashAg and Try(self.whFlashAg, "IsPlaying")) then Try(self.whFlashAg, "Play") end
-				end
-			else
-				if self.whFlashAg then Try(self.whFlashAg, "Stop") end
-				self.whFlash:Hide()
-			end
-		else
-			if self.label then
-				self.label:ClearAllPoints()
-				self.label:SetPoint("CENTER", self, "CENTER", 0, 0)
-			end
-			if self.whOld then self.whOld:Hide() end
-			if self.whStrike then self.whStrike:Hide() end
-			if self.whNew then self.whNew:Hide() end
-			if self.whFlashAg then Try(self.whFlashAg, "Stop") end
-			if self.whFlash then self.whFlash:Hide() end
-		end
-	end
-	T.Tip(bBtn, W.L["BALLER MODE"], function()
-		if bBtn.wuberHour then
-			return W.L["WYFT HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] -- Tooltip
-		end
-		return W.L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."]
-	end)
-	bBtn:Hide()
-	s.ballerBtn = bBtn
-	-- (2.9.0) GLOW UP: the five-star sign at the BALLER row's right end (the tip keys fill their own row), a tooltip only
-	s.glowSign = type(UI.GlowSignFrame) == "function" and UI.GlowSignFrame(pc) or nil
-	-- Short (<2s) Wuber-branded gold/swagger animation on the pay card (texture-only, no text, no Scale, mouse-off)
-	local bFx = CreateFrame("Frame", nil, pc)
-	bFx:SetAllPoints(pc)
-	bFx:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 8)
-	bFx:EnableMouse(false)
-	bFx.dur = 1.4
-	bFx.gen = 0
-	bFx.glow = T.Rounded(bFx, "gold", 20, "OVERLAY", 0)
-	bFx.glow:SetAlpha(0.28)
-	bFx:Hide()
-	s.ballerFx = bFx
-	function s.playBallerFx()
-		if not bFx or not pc:IsShown() then return false end
-		local reduced = T.ReduceMotion and T.ReduceMotion() == true
-		bFx.dur = reduced and 0.4 or 1.4
-		bFx.gen = (bFx.gen or 0) + 1
-		local myGen = bFx.gen
-		bFx.lastPlayed = (type(GetTime) == "function" and N(GetTime())) or 1
-		bFx:Show()
-		bFx:SetAlpha(0)
-		local ag = bFx.wuberBallerAg
-		if not ag then
-			ag = bFx:CreateAnimationGroup()
-			bFx.wuberBallerAg = ag
-			local aIn = ag:CreateAnimation("Alpha")
-			aIn:SetOrder(1)
-			aIn:SetFromAlpha(0)
-			aIn:SetToAlpha(1)
-			local aOut = ag:CreateAnimation("Alpha")
-			aOut:SetOrder(2)
-			aOut:SetFromAlpha(1)
-			aOut:SetToAlpha(0)
-			bFx.wuberBallerIn, bFx.wuberBallerOut = aIn, aOut
-			Try(ag, "SetScript", "OnFinished", function() if bFx.gen == myGen then bFx:Hide() end end)
-		else
-			Try(ag, "Stop")
-		end
-		bFx.wuberBallerIn:SetDuration(reduced and 0.15 or 0.22)
-		bFx.wuberBallerOut:SetDuration(reduced and 0.25 or 0.45)
-		bFx.wuberBallerOut:SetStartDelay(reduced and 0 or 0.73)
-		Try(ag, "SetScript", "OnFinished", function() if bFx.gen == myGen then bFx:Hide() end end)
-		Try(ag, "Play")
-		if W.After then
-			W.After(bFx.dur + 0.05, function() if bFx and bFx.gen == myGen then bFx:Hide() end end)
-		end
-		return true
-	end
-	safeScript(bBtn, "OnClick", function()
-		if type(UI.ToggleBaller) ~= "function" then return end
-		local ok, on = UI.ToggleBaller()
-		if ok and on then
-			s.playBallerFx()
-			if W.FX and type(W.FX.OnBaller) == "function" then W.FX.OnBaller() end
-		elseif ok and not on then
-			if W.FX and type(W.FX.StopBaller) == "function" then W.FX.StopBaller() end
-		end
-	end)
 	local function ensurePick()
 		if pick.built then return end
 		pick.built = true
@@ -985,9 +828,6 @@ local function buildFound(body)
 	function s.tipTick(rv)
 		local want = rv and (rv.state == "arrived" or rv.state == "paying") and (rv.price or 0) > 0
 			and not (rv.raw and (rv.raw.paid or rv.raw.unpaid))
-		-- (2.8.2) a guild ride on the house: no tip keys (no fare to tip on), BALLER MODE alone
-		local guild = rv and (rv.state == "arrived" or rv.state == "paying") and UI.GuildRide and UI.GuildRide(rv)
-			and not (rv.raw and (rv.raw.paid or rv.raw.unpaid)) or false
 		local price = rv and N(rv.price) or 0
 		local pct = UI.TipPct()
 		local custom = pct ~= 0 and pct ~= 10 and pct ~= 20
@@ -1026,34 +866,6 @@ local function buildFound(body)
 			s.pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -(s.payRows.tipY - s.payRows.pickUp))
 			s.pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -(s.payRows.tipY - s.payRows.pickUp))
 		end
-		if want or guild then
-			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
-			local raw = rv and type(rv.raw) == "table" and rv.raw or nil
-			local isWH = (raw and raw.wuberHour == true) or (rv and rv.wuberHour == true)
-			bBtn:Paint(ballerOn, isWH)
-			-- (2.9.0) the sign takes the row's right end: the button gives up exactly its width (no word is shortened)
-			local gs, gUp = nil, false
-			if s.glowSign and not showPick and type(UI.GlowSignState) == "function" then gs, gUp = UI.GlowSignState(rv) end
-			local signOn = gs ~= nil and s.glowSign:Paint(gs, gUp) == true
-			if s.glowSign and not signOn then s.glowSign:Paint(nil) end
-			local signW = signOn and ((N(s.glowSign:GetWidth()) or 0) + UI.GLOW_SIGN.rowGap) or 0
-			bBtn:ClearAllPoints()
-			bBtn:SetPoint("TOPLEFT", s.endRide, "BOTTOMLEFT", 0, -s.payRows.ballerGap)
-			bBtn:SetPoint("TOPRIGHT", s.endRide, "BOTTOMRIGHT", -signW, -s.payRows.ballerGap)
-			bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
-			if signOn then
-				s.glowSign:ClearAllPoints()
-				s.glowSign:SetPoint("LEFT", bBtn, "RIGHT", UI.GLOW_SIGN.rowGap, 0)
-				s.glowSign:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
-			end
-		end
-		local showBtn = (want and not showPick) or guild
-		if s.glowSign and not showBtn then s.glowSign:Paint(nil) end
-		if not showBtn then
-			if bBtn.whFlashAg then Try(bBtn.whFlashAg, "Stop") end
-			if bBtn.whFlash then bBtn.whFlash:Hide() end
-		end
-		setShown(bBtn, showBtn)
 		setShown(s.pick, showPick)
 		return want
 	end
