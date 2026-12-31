@@ -780,11 +780,13 @@ local lastBeaconState -- the state of the last channel beacon handed to the queu
 
 -- Sends a message to everyone on the channel: W.SendChannel("D", dest, mapID, ...).
 -- A queued D or X is replaced by the newer one, a queued Q is not doubled. Returns false
--- when not on the network.
+-- when on neither network.
 function W.SendChannel(kind, ...)
-	if not CHANNEL_KINDS[kind] or not W.OnNetwork() then return false end
+	local own = W.OnNetwork()
+	if not CHANNEL_KINDS[kind] or not own and not (W.OnWuber and W.OnWuber()) then return false end
 	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: only drivers send on the channel)
 	if slots.maySend and not slots.maySend(kind, ...) then return false end
+	if not own then return W.CopyToWuber(kind, ...) end -- (our own channel is down: Wuber's alone)
 	local coalesce = COALESCE[kind] or "beacon"
 	local urgent = false
 	if kind == "D" then

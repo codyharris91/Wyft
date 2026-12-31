@@ -2,9 +2,12 @@
 -- Purpose: A second way for riders and drivers to meet when the first channel names do not work (2.9.9): the game asks for a
 --   password, takes no join, or brings nothing back. The names of the walk (Net.Channels, Net.ChannelSlots) stay as they are
 --   and come first; beside them there are hundreds of "stops" (WuberStopH17):
---   * A driver whose own walk met a name that is locked, refused or silent holds up to K.POSTS stops, drawn by chance. Also one
---     who has been open K.IDLE_AFTER s without a paid ride, K.POSTS_IDLE of them: a name that works for the driver may
---     not work for a new rider.
+--   * Two sets of names, Wuber's (WuberStop) and Wyft's own (WyftStop), used side by side: Wuber's players are met on theirs, and
+--     Wyft's own goes on whatever Wuber does with its names. Each set has its own verdicts, rests and pace (S.sets), so one that
+--     fails holds nothing up in the other. While the Wuber addon runs too, its set is left to it.
+--   * An open driver holds K.POSTS_OPEN stops of each set, drawn by chance, for the whole shift (as Wuber's do since 3.0.0): a name
+--     that works for the driver may not work for a new rider, and only the rider can see that. K.POSTS of a set whose main names are
+--     locked, refused or silent. A /reload keeps them (leftovers).
 --   * A rider who lists nobody looks at stops, one after another, up to K.AT_ONCE at a time: join, one question, K.ANSWER s,
 --     leave. One who lists drivers and still has no ride after K.ROUND_AFTER s looks at K.ROUND of them, once in
 --     K.ROUND_REST s, while her window is open (K.ROUND_ASKED the first time, if she asked for a ride and nobody accepted).
@@ -24,7 +27,7 @@
 --   lookPace, step
 -- Uses: Net.Base (now, fb, NETK, holdGameNumbers, leaveOurs, myKey), Net.Channels, Net.ChannelSlots
 -- Later: Net.Beacons (qArgs, heardWhisperPing), Net.Rides (W.LetDown), Net.Transport (W.SendChannelOn, W.SendTo), Net.Discovery (capLeft)
--- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, Listen DRIVE_PAID, Listen DRIVE_RAID_DONE, login; fires (none)
+-- Events: On PLAYER_ENTERING_WORLD, Listen RIDE, login; fires (none)
 -- Standalone: no
 -- Test: tests/v297/spread_test.lua (and spread_mend_test, spread_late_test, spread_share_test, spread_used_test)
 -- From: new in 2.9.9
@@ -37,13 +40,13 @@ local SlotsMod = W.Mod("Net.ChannelSlots")
 local now = BaseMod.now
 
 local K = {
-	WORD = "WyftStop",   -- + H or A + a number; no word of the walk (Net.Channels), so no older version takes it for one
+	WORDS = { "WuberStop", "WyftStop" }, -- + H or A + a number; no word of the walk (Net.Channels), so no older version takes it for one
 	RINGS = { 100, 400, 1600 }, -- stops of each ring; each is part of the next
 	DAYS = 25,           -- the numbers of this many days differ
 	DAY_FROM = 32400,    -- s after midnight UTC at which the day changes (09:00: a quiet hour in Europe and in America)
-	POSTS = 6,           -- stops a driver holds while the first names do not work for them
-	POSTS_IDLE = 3,      -- ... and when only K.IDLE_AFTER is the reason
-	IDLE_AFTER = 1200,   -- s open without a paid ride
+	POSTS = 6,           -- stops of a set a driver holds while that set's main names do not work for them
+	POSTS_OPEN = 3,      -- stops of each set every other open driver holds, from the start of the shift
+	POSTS_MOST = 9,      -- ... and of both sets together at most
 	-- { joins of this kind so far, s to the next }: the first line that is not over yet counts; from the start after K.CALM s
 	POST_GAP = { { 30, 3 }, { 60, 10 }, { 1e18, 30 } },
 	PROVE_FIRST = 45,    -- s after a stop's first echo a driver asks there again ...
@@ -66,7 +69,7 @@ local K = {
 	-- whether the drivers had to go further, from a wider one (she saw names fail herself) she hardly has to
 	MIX = { { 15, { 0 } }, { 60, { 0, 1, 1 } }, { 1e18, { 0, 1, 1, 2 } } },
 	MIX_WIDE = { { 60, { 0 } }, { 1e18, { 0, 0, 0, 1 } } },
-	ROUND = 10,          -- looks of a rider who lists drivers and has no ride ...
+	ROUND = 10,          -- looks (at each set) of a rider who lists drivers and has no ride ...
 	ROUND_AFTER = 90,    -- ... this long after her window opened (and somebody was listed) ...
 	ROUND_ASKED = 20,    -- ... this many in the first one since the window opened if she has asked for a ride and nobody accepted ...
 	ROUND_GAP = 4,       -- ... one at a time, this many s apart at the least (she has drivers: no hurry) ...
@@ -118,23 +121,33 @@ local function freshStats()
 		answers = 0, passed = 0, looks = 0, posts = 0 }
 end
 
-local S
-local function fresh()
+-- One set of names: what this client's own joins and echoes said of it.
+local function freshSet()
 	return {
-		held = {},          -- [lower name] = { name, place, day, post, joinAt, inAt, askAt, sentAt, echoAt, id, good, proveAt, leaveAt, tries }
-		bad = {},           -- [lower name] = until: it did not work for this client
-		tried = {},         -- [lower name] = now(): last look at it
 		tries = 0, good = 0, looks = 0, -- names judged and usable in this ring; looks since the rider's search began
 		ring = 1, ringAt = 0, -- the ring this client is in, and since when
-		postJoins = 0,      -- a driver's joins so far (K.POST_GAP)
 		fails = 0,          -- names in a row that did not work
+		restUntil = -1e9, rest = K.REST, slow = 1, noJoins = 0, takes = 0,
+		joinAt = -1e9,      -- the last join of one of its names
+	}
+end
+
+local S
+local function fresh()
+	local sets = {}
+	for _, word in ipairs(K.WORDS) do sets[word] = freshSet() end
+	return {
+		sets = sets,        -- [word] = freshSet()
+		held = {},          -- [lower name] = { name, word, place, day, post, joinAt, inAt, askAt, sentAt, echoAt, id, good, proveAt, leaveAt, tries }
+		bad = {},           -- [lower name] = until: it did not work for this client
+		tried = {},         -- [lower name] = now(): last look at it
+		postJoins = 0,      -- a driver's joins so far (K.POST_GAP)
 		lostAt = -1e9,      -- a stop that worked went silent
 		echoAt = -1e9,      -- an own message last came back on a stop
-		restUntil = -1e9, rest = K.REST, slow = 1, noJoins = 0, takes = 0,
 		lastJoin = -1e9, loadAt = -1e9, paused = false,
 		quietUntil = -1e9,  -- the game held a question back: none on any stop before this
-		openAt = nil,       -- a driver: since when open; paidAt: the last paid ride
-		paidAt = -1e9, troubleAt = -1e9, meets = 0, meetAt = -1e9,
+		openAt = nil,       -- a driver: since when open
+		troubleAt = -1e9, meets = 0, meetAt = -1e9,
 		uiAt = nil,         -- a rider: since when the window is open
 		noneAt = nil,       -- ... and lists nobody
 		listAt = nil,       -- ... or somebody
@@ -158,6 +171,17 @@ S = fresh()
 
 function Mod.on() return W.CHANNEL_CYCLE_ON == true and SlotsMod.on ~= nil and SlotsMod.on() == true end
 
+-- The sets in use, the one joined longest ago first (they take turns). Not Wuber's while the Wuber addon runs too: one of the two
+-- would leave what the other holds.
+local function words()
+	local out = {}
+	for _, word in ipairs(K.WORDS) do
+		if word ~= "WuberStop" or C_AddOns.IsAddOnLoaded("Wuber") ~= true then out[#out + 1] = word end
+	end
+	if #out == 2 and S.sets[out[2]].joinAt < S.sets[out[1]].joinAt then out[1], out[2] = out[2], out[1] end
+	return out
+end
+
 local function driving() return SlotsMod.tester ~= nil and SlotsMod.tester() == true end
 
 local function uiShown()
@@ -180,20 +204,23 @@ function Mod.day()
 	return math.floor((ChanMod.clock() - K.DAY_FROM) / 86400)
 end
 
--- The i-th stop of this client's faction on that day (today), or nil before the faction is known.
-function Mod.Name(i, day)
+-- The i-th stop of a set (Wuber's), of this client's faction, on that day (today), or nil before the faction is known.
+function Mod.Name(i, day, word)
 	local f = type(W.Faction) == "function" and W.Faction() or nil
 	if f ~= "H" and f ~= "A" then return nil end
-	return K.WORD .. f .. ((day or Mod.day()) % K.DAYS * K.RINGS[#K.RINGS] + i)
+	return (word or K.WORDS[1]) .. f .. ((day or Mod.day()) % K.DAYS * K.RINGS[#K.RINGS] + i)
 end
 
--- Whether a name is a stop of either faction and any day; and its place.
+-- Whether a name is a stop of either faction and any day: its place, and its set.
 function Mod.placeOf(name)
 	local n = lower(name)
-	local num = n and tonumber(n:match("^wuberstop[ha](%d+)$"))
+	if not n then return nil end
 	local all = K.RINGS[#K.RINGS]
-	if not num or num < 1 or num > K.DAYS * all then return nil end
-	return (num - 1) % all + 1
+	for _, word in ipairs(K.WORDS) do
+		local num = tonumber(n:match("^" .. word:lower() .. "[ha](%d+)$"))
+		if num and num >= 1 and num <= K.DAYS * all then return (num - 1) % all + 1, word end
+	end
+	return nil
 end
 function Mod.isName(name) return Mod.placeOf(name) ~= nil end
 
@@ -234,21 +261,21 @@ end
 
 -- One name tried: usable or not (this client's own join and echo). Most of them not usable: the next ring. was: it was
 -- counted usable before, and is not any more (one name, so no second try).
-local function judge(good, locked, was)
-	if was then S.good = math.max(0, S.good - 1) else S.tries = S.tries + 1 end
+local function judge(F, good, locked, was)
+	if was then F.good = math.max(0, F.good - 1) else F.tries = F.tries + 1 end
 	if good then
-		S.good, S.fails, S.rest = S.good + 1, 0, K.REST
+		F.good, F.fails, F.rest = F.good + 1, 0, K.REST
 	elseif locked then
-		S.fails = 0
+		F.fails = 0
 	else
-		S.fails = S.fails + 1
+		F.fails = F.fails + 1
 	end
-	if S.ring < #K.RINGS and (S.tries >= K.TRY_FEW and S.good == 0 or S.tries >= K.TRY_MANY and S.good <= S.tries * K.GOOD_SHARE) then
-		S.ring, S.ringAt, S.tries, S.good, S.looks = S.ring + 1, now(), 0, 0, 0
+	if F.ring < #K.RINGS and (F.tries >= K.TRY_FEW and F.good == 0 or F.tries >= K.TRY_MANY and F.good <= F.tries * K.GOOD_SHARE) then
+		F.ring, F.ringAt, F.tries, F.good, F.looks = F.ring + 1, now(), 0, 0, 0
 	end
-	if S.fails >= K.REST_FAILS and now() - math.max(S.echoAt, ChanMod.lastEcho or -1e9) > 60 then
-		S.restUntil, S.fails = now() + S.rest, 0
-		S.rest = math.min(S.rest * 2, K.REST_MAX)
+	if F.fails >= K.REST_FAILS and now() - math.max(S.echoAt, ChanMod.lastEcho or -1e9) > 60 then
+		F.restUntil, F.fails = now() + F.rest, 0
+		F.rest = math.min(F.rest * 2, K.REST_MAX)
 		S.stats.rests = S.stats.rests + 1
 	end
 end
@@ -261,6 +288,9 @@ local function namesBad(t)
 	if (ChanMod.off and ChanMod.off()) or (ChanMod.resting and ChanMod.resting()) then return true end
 	return false
 end
+
+-- The same of Wuber's main names (Net.Listen).
+local function wuberBad() return W.WuberTrouble ~= nil and W.WuberTrouble() == true end
 
 -- A driver: the first name does not work for them (they speak on a later one, doubt theirs, or have none).
 local function driverTrouble(t)
@@ -277,14 +307,16 @@ function Mod.trouble()
 		or S.uiAt ~= nil and t - S.uiAt >= K.NO_NAME and not W.OnNetwork())
 end
 
--- How many stops a driver should hold now.
+-- How many stops of each set a driver should hold now: { [word] = n }.
 local function needPosts(t)
-	if not S.openAt then return 0 end
 	if driverTrouble(t) then S.troubleAt = t end
-	if t - S.troubleAt < K.TROUBLE_KEEP then return K.POSTS end
-	local from = math.max(S.openAt, S.paidAt)
-	if t - from >= K.IDLE_AFTER then return K.POSTS_IDLE end
-	return 0
+	local out = {}
+	for _, word in ipairs(words()) do
+		local bad
+		if word == "WuberStop" then bad = wuberBad() else bad = t - S.troubleAt < K.TROUBLE_KEEP end
+		out[word] = bad and K.POSTS or K.POSTS_OPEN
+	end
+	return out
 end
 
 local function listsAnyone()
@@ -313,9 +345,9 @@ end
 -- Joining, asking, leaving
 ---------------------------------------------------------------------------
 
-local function count(post)
+local function count(post, word)
 	local n = 0
-	for _, e in pairs(S.held) do if (e.post == true) == post and not e.leaveAt then n = n + 1 end end
+	for _, e in pairs(S.held) do if (e.post == true) == post and not e.leaveAt and (not word or e.word == word) then n = n + 1 end end
 	return n
 end
 
@@ -334,12 +366,12 @@ local function chance()
 	return S.seed / 2147483647
 end
 
--- A stop not held, not tried lately and not one that failed, from that ring.
-local function draw(ring)
+-- A stop of that set not held, not tried lately and not one that failed, from that ring.
+local function draw(ring, word)
 	local top, t = K.RINGS[math.min(ring, #K.RINGS)], now()
 	for _ = 1, 40 do
 		local i = math.floor(chance() * top) + 1
-		local name = Mod.Name(i)
+		local name = Mod.Name(i, nil, word)
 		if not name then return nil end
 		local l = name:lower()
 		if not S.held[l] and (S.bad[l] or -1e9) < t and t - (S.tried[l] or -1e9) >= K.BAD_KEEP then return name, i end
@@ -356,16 +388,16 @@ local function room()
 	return n + 1 <= (ChanMod.limit and ChanMod.limit() or 18) + 2 - K.FREE
 end
 
-local function join(post, ring)
+local function join(post, ring, word)
 	local fn = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
 		or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
 	if not fn or not room() then return false end
-	local name, i = draw(ring)
-	if not name and ring < #K.RINGS then name, i = draw(ring + 1) end -- (all of a small ring looked at lately)
+	local name, i = draw(ring, word)
+	if not name and ring < #K.RINGS then name, i = draw(ring + 1, word) end -- (all of a small ring looked at lately)
 	if not name then return false end
 	local t, l = now(), name:lower()
-	S.held[l] = { name = name, place = i, day = Mod.day(), post = post or nil, joinAt = t }
-	S.tried[l], S.lastJoin = t, t
+	S.held[l] = { name = name, word = word, place = i, day = Mod.day(), post = post or nil, joinAt = t }
+	S.tried[l], S.lastJoin, S.sets[word].joinAt = t, t, t
 	S.stats.joins = S.stats.joins + 1
 	S.stats[post and "posts" or "looks"] = S.stats[post and "posts" or "looks"] + 1
 	BaseMod.joinAsked(name)
@@ -387,7 +419,9 @@ end
 local function failed(e, l, why)
 	S.bad[l] = now() + K.BAD_KEEP
 	S.stats[why] = S.stats[why] + 1
-	judge(false, nil, e.good and e.ring == S.ring)
+	if W.WuberLog then W.WuberLog("stop " .. why, e.name) end
+	local F = S.sets[e.word]
+	judge(F, false, nil, e.good and e.ring == F.ring)
 	leave(e, l)
 end
 
@@ -418,29 +452,31 @@ end
 
 -- One held stop, looked at once a second.
 local function step(e, l, t, list)
+	local F = S.sets[e.word]
 	if e.leaveAt then
 		if not list[l] then S.held[l] = nil else leave(e, l) end
 		return
 	end
 	if not e.inAt then
 		if e.lock then
-			S.held[l], S.bad[l], S.noJoins = nil, t + K.BAD_KEEP, 0
+			S.held[l], S.bad[l], F.noJoins = nil, t + K.BAD_KEEP, 0
 			S.stats.locked = S.stats.locked + 1
-			judge(false, true)
+			if W.WuberLog then W.WuberLog("stop locked", e.name) end
+			judge(F, false, true)
 		elseif e.refuse then
-			S.noJoins = S.noJoins + 1
+			F.noJoins = F.noJoins + 1
 			failed(e, l, "refused")
 		elseif isIn(e.name) then
 			e.inAt = t
-			S.noJoins, S.takes = 0, S.takes + 1
-			if S.takes >= 10 and S.slow > 1 then S.slow, S.takes = S.slow / 2, 0 end
+			F.noJoins, F.takes = 0, F.takes + 1
+			if F.takes >= 10 and F.slow > 1 then F.slow, F.takes = F.slow / 2, 0 end
 		elseif t - e.joinAt >= K.JOIN_WAIT then
-			S.noJoins = S.noJoins + 1
+			F.noJoins = F.noJoins + 1
 			failed(e, l, "nojoin")
 		end
-		if S.noJoins >= K.NO_JOINS then -- (the game takes no joins just now: slower, and the first names keep their turn)
-			S.noJoins, S.takes, S.slow = 0, 0, math.min(S.slow * 2, K.SLOW_MAX)
-			S.restUntil = math.max(S.restUntil, t + K.REST)
+		if F.noJoins >= K.NO_JOINS then -- (the game takes no joins of this set just now: slower, and the other one goes on)
+			F.noJoins, F.takes, F.slow = 0, 0, math.min(F.slow * 2, K.SLOW_MAX)
+			F.restUntil = math.max(F.restUntil, t + K.REST)
 		end
 		if not e.inAt then return end
 	end
@@ -465,9 +501,10 @@ local function step(e, l, t, list)
 		return
 	end
 	if not e.good then
-		e.good, e.ring = true, S.ring
+		e.good, e.ring = true, F.ring
 		S.stats.good = S.stats.good + 1
-		judge(true)
+		if W.WuberLog then W.WuberLog("stop works", e.name) end
+		judge(F, true)
 		e.proveIn = K.PROVE_FIRST
 		e.proveAt = t + e.proveIn
 	end
@@ -494,6 +531,7 @@ local function lookPace(t)
 	if W.RideActive and W.RideActive() then S.noneAt, S.listAt, S.roundLeft = nil, nil, 0 return nil end
 	local bad = namesBad(t)
 	if bad then S.troubleAt = t end
+	bad = bad or wuberBad()
 	local some = listsAnyone()
 	S.uselessAt = some and not listsUseful() and (S.uselessAt or t) or nil
 	if not some or S.uselessAt and t - S.uselessAt >= K.NO_USE then
@@ -512,6 +550,7 @@ local function lookPace(t)
 	if t - S.listAt >= K.ROUND_AFTER and t - S.roundAt >= rest then
 		S.rounds = found and 1 or S.rounds + 1
 		S.roundLeft = S.roundAt < S.uiAt and S.rideAt >= S.uiAt and K.ROUND_ASKED or K.ROUND
+		S.roundLeft = S.roundLeft * #words()
 		S.roundAt, S.known = t, {}
 		for key in pairs(W.drivers) do S.known[key] = true end
 		return K.ROUND_GAP
@@ -538,15 +577,37 @@ local function noteMet(t)
 	end
 end
 
--- (a /reload, or a client that ended in the middle: a stop still in the game's list that nobody holds is left)
+-- (a /reload, or a client that ended in the middle: a stop still in the game's list that nobody holds is left. An open driver who
+-- is in one of today's keeps it, up to K.POSTS_OPEN of a set: no leave and no new join for a /reload; it is asked once, as a new one is)
 local function leftovers(list)
 	S.sweepAt = now() - (S.leftAt or -1e9) < 30 and now() + 30 or nil
+	local mine, t = {}, now()
+	for _, word in ipairs(words()) do mine[word] = true end
 	for l in pairs(list) do
-		if not S.held[l] and Mod.isName(l) then
-			S.held[l] = { name = l, place = 0, day = -1, joinAt = now(), inAt = now() }
-			leave(S.held[l], l)
+		local i, word = Mod.placeOf(l)
+		if word and mine[word] and not S.held[l] then
+			local keep = driving() and lower(Mod.Name(i, nil, word)) == l and (S.bad[l] or -1e9) < t and count(true, word) < K.POSTS_OPEN and isIn(l)
+			S.held[l] = { name = l, word = word, place = i, day = keep and Mod.day() or -1, post = keep or nil, joinAt = t, inAt = t }
+			if not keep then leave(S.held[l], l) end
 		end
 	end
+end
+
+-- The next join, when one is due: gap s after the last one (longer in a set the game takes slowly), from the set whose turn it is.
+-- may(word): whether that set wants one; ringOf(F, word): the ring to draw from.
+local function joinNext(t, gap, post, may, ringOf)
+	if t - S.lastJoin < gap then return nil end
+	for _, word in ipairs(words()) do
+		local F = S.sets[word]
+		if t >= F.restUntil and t - F.joinAt >= gap * F.slow and may(word) and join(post, ringOf(F), word) then return F end
+	end
+	return nil
+end
+
+local function ownRing(F) return F.ring end
+local function mixedRing(F)
+	local mix = lineOf(F.ring == 1 and K.MIX or K.MIX_WIDE, F.looks)
+	return F.ring + mix[F.looks % #mix + 1]
 end
 
 function Mod.tick()
@@ -562,9 +623,9 @@ function Mod.tick()
 	if not drive and not ui and next(S.held) == nil and not sweep then return end
 	if W.InCombat() or W.InInstance() or t - S.loadAt < K.LOAD_QUIET then S.paused = true return end
 	local mute = W.net.cantSend -- (an account that sends no addon message has nothing to ask or to answer on a stop)
-	local want = drive and not mute and needPosts(t) or 0
+	local want = drive and not mute and needPosts(t) or {}
 	local pace = not drive and not mute and ui and lookPace(t) or nil
-	if want == 0 and not pace and next(S.held) == nil and not sweep then S.paused = false return end -- (a day with no trouble)
+	if next(want) == nil and not pace and next(S.held) == nil and not sweep then S.paused = false return end -- (a day with no trouble)
 	local list = listed()
 	if sweep and next(list) ~= nil then leftovers(list) end
 	if S.paused then -- (what a fight or a loading screen did to a question says nothing about the name)
@@ -579,24 +640,30 @@ function Mod.tick()
 			end
 		end
 	end
-	if S.ring > 1 and t - S.ringAt >= K.RING_KEEP then S.ring, S.tries, S.good = 1, 0, 0 end
-	if t - S.lastJoin >= K.CALM then S.searched, S.looks, S.postJoins, S.meets = 0, 0, 0, 0 end
+	local calm = t - S.lastJoin >= K.CALM
+	if calm then S.searched, S.postJoins, S.meets = 0, 0, 0 end
+	for _, F in pairs(S.sets) do
+		if F.ring > 1 and t - F.ringAt >= K.RING_KEEP then F.ring, F.tries, F.good = 1, 0, 0 end
+		if calm then F.looks = 0 end
+	end
 	-- the stops held for today's reasons
 	local day = Mod.day()
-	local posts = 0
-	for _, e in pairs(S.held) do if e.post and not e.leaveAt and e.day == day then posts = posts + 1 end end
+	local posts, all = {}, 0
+	for _, word in ipairs(K.WORDS) do posts[word] = 0 end
+	for _, e in pairs(S.held) do if e.post and not e.leaveAt and e.day == day then posts[e.word], all = posts[e.word] + 1, all + 1 end end
 	for l, e in pairs(S.held) do
 		if e.post and not e.leaveAt then
+			local F, need = S.sets[e.word], want[e.word] or 0
 			if e.day ~= day then
-				if posts >= want or t - (S.dayAt or t) >= 120 then leave(e, l) end -- (yesterday's number: once today's are held)
-				S.dayAt = S.dayAt or t
-			elseif posts > want then
-				posts = posts - 1
+				if posts[e.word] >= need or t - (F.dayAt or t) >= 120 then leave(e, l) end -- (yesterday's number: once today's are held)
+				F.dayAt = F.dayAt or t
+			elseif posts[e.word] > need then
+				posts[e.word], all = posts[e.word] - 1, all - 1
 				leave(e, l)
 			end
 		end
 	end
-	if posts >= want then S.dayAt = nil end
+	for word, n in pairs(posts) do if n >= (want[word] or 0) then S.sets[word].dayAt = nil end end
 	if not drive and not pace and not (S.listAt and S.roundAt >= S.listAt) then dropAll() end -- (a round's last look ends by itself)
 	-- (the player joined channels of their own meanwhile: a stop gives its place back)
 	local _, n = listed()
@@ -605,18 +672,20 @@ function Mod.tick()
 	end
 	for l, e in pairs(S.held) do step(e, l, t, list) end
 	noteMet(t)
-	if t < S.restUntil then return end
-	local since = (t - S.lastJoin) / S.slow
+	if t < S.quietUntil then return end
 	if drive then
-		if posts < want then
-			if since >= lineOf(K.POST_GAP, S.postJoins) and join(true, S.ring) then S.postJoins = S.postJoins + 1 end
-		elseif want == K.POSTS and firstHand() < K.MEET then
-			if since >= lineOf(K.MEET_GAP, S.meets) and count(false) < 1 and join(false, S.ring) then S.meets = S.meets + 1 end
+		if next(want) == nil then return end
+		local function lacks(word) return all < K.POSTS_MOST and posts[word] < (want[word] or 0) end
+		if joinNext(t, lineOf(K.POST_GAP, S.postJoins), true, lacks, ownRing) then
+			S.postJoins = S.postJoins + 1
+		elseif firstHand() < K.MEET and count(false) < 1 then
+			local function meets(word) return want[word] == K.POSTS and not lacks(word) end
+			if joinNext(t, lineOf(K.MEET_GAP, S.meets), false, meets, ownRing) then S.meets = S.meets + 1 end
 		end
-	elseif pace and since >= pace and (S.roundLeft > 0 and next(S.held) == nil or S.roundLeft == 0 and count(false) < K.AT_ONCE) then
-		local mix = lineOf(S.ring == 1 and K.MIX or K.MIX_WIDE, S.looks)
-		if join(false, S.ring + mix[S.looks % #mix + 1]) then
-			S.looks = S.looks + 1
+	elseif pace and (S.roundLeft > 0 and count(false) == 0 or S.roundLeft == 0 and count(false) < K.AT_ONCE) then
+		local F = joinNext(t, pace, false, function() return true end, mixedRing)
+		if F then
+			F.looks = F.looks + 1
 			if S.roundLeft > 0 then S.roundLeft = S.roundLeft - 1 end
 		end
 	end
@@ -697,9 +766,8 @@ end
 function Mod.throttled(name)
 	local e = S.held[lower(name) or ""]
 	if e then e.askAt = nil end -- (it was not sent: asked again after the rest)
-	S.slow = math.min(S.slow * 2, K.SLOW_MAX)
+	for _, F in pairs(S.sets) do F.slow = math.min(F.slow * 2, K.SLOW_MAX) end
 	S.quietUntil = now() + K.REST
-	S.restUntil = math.max(S.restUntil, S.quietUntil)
 end
 
 -- Net.Channels: a password was asked for this stop. Net.Base: the game refused its join.
@@ -763,14 +831,11 @@ function Mod.status()
 	for _, e in pairs(S.held) do
 		if e.post and e.good and not e.leaveAt then posts = posts + 1 elseif not e.post and not e.leaveAt then looks = looks + 1 end
 	end
-	return { on = Mod.on(), posts = posts, looks = looks, ring = S.ring, trouble = Mod.trouble(), resting = now() < S.restUntil,
-		slow = S.slow, stats = S.stats, held = S.held }
+	return { on = Mod.on(), posts = posts, looks = looks, trouble = Mod.trouble(), sets = S.sets, stats = S.stats, held = S.held }
 end
 
 function Mod.reset() S = fresh() end -- (tests)
 
 W.On("PLAYER_ENTERING_WORLD", function() S.loadAt = now() end)
 W.Listen("RIDE", function(r) if type(r) == "table" then S.rideAt = r.acceptedAt and -1e9 or now() end end)
-W.Listen("DRIVE_PAID", function() S.paidAt = now() end)
-W.Listen("DRIVE_RAID_DONE", function() S.paidAt = now() end)
 W.OnLogin(function() W.Every(1, function() W.Safe("channel spread", Mod.tick) end) end)

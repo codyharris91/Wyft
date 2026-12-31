@@ -3,7 +3,7 @@
 ## Notes: A fork of Wuber with no paid or privileged ranking. Call a summon like a ride: see which Warlocks are online, where they are and their price, and request one with a click. Warlocks can drive too.
 ## Author: tidewarden (Wyft), based on Wuber by Anita Lift
 ## X-License: GPL-3.0-only
-## Version: 1.0.8
+## Version: 1.0.9
 ## X-Curse-Project-ID: 1917434
 ## IconTexture: Interface\AddOns\Wyft\Media\icon
 ## SavedVariables: WyftDB

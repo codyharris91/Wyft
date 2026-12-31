@@ -145,10 +145,10 @@ do
 	C_AddOns = { IsAddOnLoaded = function() return false end }
 	ok("chan: listens to Wuber's", W.ListenWuber and W.WuberChannel() == "WuberRideH")
 	if W.ListenWuber then
-		W.ListenWuber() W.ListenWuber()
-		ok("chan: joined once", table.concat(joins, ",") == "WuberRideH")
+		W.ListenWuber() W.ListenWuber() W.ListenWuber() W.ListenWuber()
+		ok("chan: its first two names, each joined once", table.concat(joins, ",") == "WuberRideH,WuberLiftH")
 		on = false W.ListenWuber()
-		ok("chan: left when off the network", table.concat(leaves, ",") == "WuberRideH")
+		ok("chan: left when off the network", table.concat(leaves, ",") == "WuberRideH,WuberLiftH")
 	end
 end
 -- a Wuber driver's word never moves a Wyft rider to another of Wyft's channels
@@ -247,7 +247,7 @@ do
 	W.OnNetwork = function() return on end
 	S.tester = function() return driving end
 	local function tick(s) clock = clock + (s or 10) W.ListenWuber() end
-	local function where() local out = {} for n in pairs(id) do out[#out + 1] = n end table.sort(out) return table.concat(out, ",") end
+	local function where() local n = W.WuberChannel() return id[n] and n or "" end -- (the one it speaks on; the second one: tools/test_stops.lua)
 	local function fresh() on = false W.ListenWuber() clock, id, shut, on = clock + 100000, {}, {}, true W.ListenWuber() end
 	fresh()
 	ok("follow: starts on the first name (" .. where() .. ")", where() == "WuberRideH")

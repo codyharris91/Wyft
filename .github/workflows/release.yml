@@ -23,6 +23,8 @@ jobs:
         run: lua5.1 tools/test_discovery.lua
       - name: Check ranking, booking and channels
         run: lua5.1 tools/test.lua
+      - name: Check the backup channels
+        run: lua5.1 tools/test_stops.lua
       - name: Check progress import
         run: lua5.1 tools/test_import.lua
 

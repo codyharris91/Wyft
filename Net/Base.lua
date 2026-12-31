@@ -1350,8 +1350,8 @@ function Mod.leaveOurs(name)
 	s = s:gsub("^%d+%.%s*", "")
 	local low = s:lower()
 	local chan = chanMod()
-	local ours = low:find("^wyft") ~= nil
-		and (low == MAIN_CHANNEL:lower() or (chan.isName ~= nil and chan.isName(low) == true) or stopOf(low) ~= nil)
+	local ours = stopOf(low) ~= nil -- (a stop has Wuber's name)
+		or low:find("^wyft") ~= nil and (low == MAIN_CHANNEL:lower() or (chan.isName ~= nil and chan.isName(low) == true))
 	if not ours then
 		W.net.leaveRefused = (W.net.leaveRefused or 0) + 1
 		return false
