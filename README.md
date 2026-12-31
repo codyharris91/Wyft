@@ -39,4 +39,4 @@ Don't delete it just yet. Log in once with both addons on, and Wyft copies your 
 
 ## License
 
-Wyft is a fork of [Wuber](https://www.curseforge.com/wow/addons/wuber) 2.9.31 by Anita Lift, modified since 29 December 2026. It's open source under [GPL-3.0](LICENSE).
+Wyft is a fork of [Wuber](https://www.curseforge.com/wow/addons/wuber) 2.9.31 by Anita Lift, modified since 29 December 2026. It's open source under [GPL-3.0](LICENSE). Copyright notices and third-party credits are in [NOTICE](NOTICE).
