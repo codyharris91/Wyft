@@ -3,8 +3,8 @@
 --   options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
--- Internals: LISTWORDS, buildOverHead, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote, resetEarningsRow,
---   buildWindow8, languageRow, streamRow, eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
+-- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote, resetEarningsRow,
+--   buildWindow8, languageRow, streamRow, eatsRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
@@ -122,9 +122,6 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
-	[W.L["Show shades on other players"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"],
-	[W.L["Show my GLOW UP"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- (2.9.0) -- the search words of a settings row
-	[W.L["Show GLOW UP on other players"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- the search words of a settings row
 	[W.L["Christmas hat"]] = W.L["christmas xmas santa hat holiday festive head overhead plates"], -- (2.9.0) the search words of a settings row
 	[W.L["Turn on friendly nameplates"]] = W.L["nameplates plates names"],
 	[W.L["Minimap button"]] = W.L["minimap icon button"],
@@ -1787,27 +1784,6 @@ local function setTips(on)
 	end
 end
 
--- (2.8.2, 2.9.0) Riding's over-head rows, under the rows of buildRiding8: BALLER MODE's Gold Aviator Shades (yours, and whether
--- others hear of them; other players') and GLOW UP (yours: off = tier 0 everywhere, field 30 says "0", the count keeps
--- running; other drivers')
-local function buildOverHead(c, y)
-	-- (2.8.2) BALLER MODE's Gold Aviator Shades over other players' heads
-	y = toggleRow(c, y, "ballerOthers", W.L["Show shades on other players"], W.L["Gold Aviator Shades over other players' heads."],
-		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
-		function() return db().ballerOthers ~= false end,
-		function(on) set("ballerOthers", on and true or false) end)
-	-- (2.9.0) GLOW UP: your own (off: tier 0 everywhere, field 30 says "0"; the count keeps running), and other drivers'
-	y = toggleRow(c, y, "glowMine", W.L["Show my GLOW UP"], W.L["Over your head and on your row, while open as a driver."],
-		W.L["On: while you're open as a driver, riders' tips light a GLOW UP over your head and a small badge on your row. Off: no glow on you, for anyone."], -- the row's tip
-		function() return db().glowMine ~= false end,
-		function(on) set("glowMine", on and true or false) end)
-	y = toggleRow(c, y, "glowOthers", W.L["Show GLOW UP on other players"], W.L["The lights over other drivers' heads."],
-		W.L["Shows other drivers' GLOW UP over their heads while they're open as drivers. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
-		function() return db().glowOthers ~= false end,
-		function(on) set("glowOthers", on and true or false) end)
-	return y
-end
-
 local function buildRiding8(c, y)
 	local tipsRow
 	y, tipsRow = toggleRow(c, y, "tips", W.L["Login tips"], W.L["A short tip inside Wyft the next time you open it."],
@@ -1877,7 +1853,6 @@ local function buildRiding8(c, y)
 		inviteTip,
 		function() return db().acceptSeller == true end, function(on) set("acceptSeller", on and true or false) end)
 	y = Mod.eatsRow(c, y)
-	y = Mod.stowRows(c, y)
 	-- (2.6.3, 263-D3) rider price limit for one-tap place booking: 1g..20g, default 10g
 	local limitRow
 	limitRow, y = row(c, y, W.L["Most I'll pay for a one-tap ride"], W.L["per summon"], W.L["Wyft only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."], "slider")
@@ -1935,21 +1910,6 @@ function Mod.eatsRow(parent, y)
 			function() return db().mageTip ~= false end, function(on) set("mageTip", on and true or false) end)
 	end
 	return y
-end
-
--- (2.7.0) "Stowaways" (on by default, with "Open" for its page) and "Easy pickups" (off), only when Stowaways is built
-function Mod.stowRows(parent, y)
-	local Stow = W.Stow
-	if not (type(Stow) == "table" and type(Stow.SetOn) == "function") then return y end
-	local r
-	y, r = toggleRow(parent, y, "stowOff", W.L["Stowaways"], "", W.L["Daily creatures to pick up at places around the world. Nothing is sent to anyone."],
-		function() return db().stowOff ~= true end, function(on) call(Stow.SetOn, on and true or false) end)
-	if type(Stow.SettingsOpen) == "function" then
-		local extra, open = Stow.SettingsOpen(r)
-		st.controls.stowOpen, y = open, y + (extra or 0)
-	end
-	return toggleRow(parent, y, "stowEasy", W.L["Easy pickups"], "", W.L["Easier games, always. You can still earn every creature."],
-		function() return db().stowEasy == true end, function(on) call(Stow.SetEasy, on and true or false) end)
 end
 
 -- (2.5.0, the languages) "Show Wuber in English": only on a client whose language Wuber shows to players, so an
@@ -2308,7 +2268,6 @@ Mod.optToggle = optToggle
 Mod.buildDriving2 = buildDriving2
 Mod.buildDriving3 = buildDriving3
 Mod.buildRiding8 = buildRiding8
-Mod.buildOverHead = buildOverHead
 Mod.buildRidingAdv = buildRidingAdv
 Mod.buildWindow8 = buildWindow8
 Mod.languageRow = languageRow

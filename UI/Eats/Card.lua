@@ -757,7 +757,7 @@ end
 
 -- "Where to?", the page every new player's window opens on (Simple mode), has no Eats card: Wuber heard the Mages and the
 -- player saw nothing of them there. Eats.WhereSlot(page, above, lowest) puts one row on it, right above `above` ("See all
--- drivers"), as wide and as round as the Stowaways row over it: the Wuber Eats mark and name, how many Mages deliver, and
+-- drivers"), as wide and as round as the row over it: the Wuber Eats mark and name, how many Mages deliver, and
 -- the arrow; its click opens the list of them, by name. Only for a buyer, and only while a Mage
 -- delivers. `lowest` is the last thing the page says above it: with no room under that the row stays away (nothing is
 -- cut or covered). Returns the frame the page's next row stands on. Never throws.

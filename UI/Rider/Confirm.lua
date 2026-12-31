@@ -1,7 +1,7 @@
 -- Module: UI.Rider.Confirm
 -- Purpose: Confirm screen (book a driver, request via the secure button) and the Finding screen.
 -- API: UI.TierChip, UI.RaincheckCover
--- Internals: buildConfirm, Mod.rankOnCard, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding, leaveGroup, tierChip, stackCard, raincheckFor, side, aboutLines,
+-- Internals: buildConfirm, Mod.rankOnCard, Mod.medalOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding, leaveGroup, tierChip, stackCard, raincheckFor, side, aboutLines,
 --   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks, ROW_AGAIN
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Booking
 -- Sets: HomeMap's m.avoid and m.visBottom on its strip
@@ -217,9 +217,6 @@ end
 -- secure WuberRequestButton lies over it as before). The whisper it sends is in the button's tooltip.
 
 -- (2.9.2) Driver rank medal, rank chip and gold driver name on the Confirm driver card.
--- (2.9.0) GLOW UP on the request card: the driver's tier badge (card.glow, 18 px, UI.GlowBadgeFrame) right after the
--- name (and rank medal, when both show), one tooltip line, no word.
-Mod.GLOW_BADGE = 18
 Mod.RANK_MEDAL = 18
 function Mod.rankOnCard(card, d)
 	local n = d and N(d.rank) or nil
@@ -271,33 +268,22 @@ function Mod.rankOnCard(card, d)
 	return topRank
 end
 
-function Mod.glowOnCard(card, d)
-	local tier = type(UI.GlowBadgeTier) == "function" and d and UI.GlowBadgeTier(d.key) or nil
-	if tier and not card.glow and type(UI.GlowBadgeFrame) == "function" then card.glow = UI.GlowBadgeFrame(card.row, Mod.GLOW_BADGE) end
-	local on = card.glow ~= nil and card.glow:SetTier(tier) == true
+function Mod.medalOnCard(card, d)
 	local medalOn = card.medal ~= nil and card.medal:IsShown() == true
 	local full = INNER - 74 - (card.favRoom or 0) - 2
-	local extraW = (medalOn and (Mod.RANK_MEDAL + 4) or 0) + (on and (Mod.GLOW_BADGE + 6) or 0)
+	local extraW = (medalOn and (Mod.RANK_MEDAL + 4) or 0)
 	local want = math.max(40, full - extraW)
 	if N(card.service:GetWidth()) ~= want then
 		card.service:SetWidth(want)
 		card.service:SetText(d and d.service or "")
 	end
-	if not medalOn and not on then return end
+	if not medalOn then return end
 	local textW = N(Try(card.service, "GetStringWidth")) or N(T.MeasureText(S(card.service.wuberText) or "", "body", "bold")) or 0
 	local x = math.min(want, math.ceil(textW)) + 4
 	local lvl = (N(card.row:GetFrameLevel()) or 0) + 3
-	if medalOn then
-		card.medal:ClearAllPoints()
-		card.medal:SetPoint("LEFT", card.service, "LEFT", x, 0)
-		card.medal:SetFrameLevel(lvl)
-		x = x + Mod.RANK_MEDAL + 4
-	end
-	if on then
-		card.glow:ClearAllPoints()
-		card.glow:SetPoint("LEFT", card.service, "LEFT", x, 0)
-		card.glow:SetFrameLevel(lvl)
-	end
+	card.medal:ClearAllPoints()
+	card.medal:SetPoint("LEFT", card.service, "LEFT", x, 0)
+	card.medal:SetFrameLevel(lvl)
 end
 
 local function buildConfirm(body)
@@ -665,7 +651,7 @@ local function buildConfirm(body)
 		end
 		card.service:SetText(label)
 		Mod.rankOnCard(card, nil)
-		Mod.glowOnCard(card, nil)
+		Mod.medalOnCard(card, nil)
 		if count > 0 then
 			card.driver:SetText(W.Plural(count, "%d open driver", "%d open drivers"))
 		else
@@ -767,7 +753,7 @@ local function buildConfirm(body)
 		if not d then
 			card.service:SetText(W.L["Driver gone"])
 			Mod.rankOnCard(card, nil)
-			Mod.glowOnCard(card, nil)
+			Mod.medalOnCard(card, nil)
 			card.headline:SetText(W.L["This driver went offline"])
 			s.request:SetLabel(W.L["Driver went offline"])
 			s.request:SetActive(false)
@@ -785,7 +771,7 @@ local function buildConfirm(body)
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
 		Mod.rankOnCard(card, d) -- (2.9.2) top-tier gold name, rank medal and rank chip
-		Mod.glowOnCard(card, d) -- (2.9.0) GLOW UP: the tier badge after the name (and medal)
+		Mod.medalOnCard(card, d) -- (2.9.0) GLOW UP: the tier badge after the name (and medal)
 		local crew = nil
 		if not d.team then
 			crew = nil -- (crew unknown: say nothing)

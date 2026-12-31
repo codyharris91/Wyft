@@ -193,7 +193,6 @@ local function build(win)
 	st.secY = { riding = { riding, 0 } }
 	local y = section(riding, 6, W.L["Riding"])
 	y = buildRiding8(riding, y)
-	y = RowsMod.buildOverHead(riding, y) -- (2.8.2) BALLER shades, (2.9.0) GLOW UP: the over-head rows (UI.Settings.Rows)
 	local hiddenBtn, hiddenRowFrame
 	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
 		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()
@@ -605,7 +604,7 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
-local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerOthers", "glowMine", "glowOthers", "xmasHat", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "onlyWhenOpened", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.wuberHourAuto", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
+local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "xmasHat", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "onlyWhenOpened", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.wuberHourAuto", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
 	if not st.panel then return end

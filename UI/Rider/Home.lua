@@ -1094,7 +1094,7 @@ local function updateWhere(s, all)
 	if W.RINGS_ON then ui.whereTiles, ui.whereOpen = {}, openTotal for i = 1, 3 do if picks[i] then ui.whereTiles[i] = { place = picks[i].place, served = picks[i].minPrice ~= nil } end end end -- rings
 	local chanText = W.ChannelNote and W.ChannelNote() or nil -- (2.8: off Wyft's own channel; gold, and clear of the chip beside the heading)
 	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
-	w.countGap = chanText and 8 or 2 -- (UI.FlightMap.WhereChip places the line under the heading)
+	w.countGap = chanText and 8 or 2
 	if not UI.FlightMap then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -w.countGap) end
 	local asking = openTotal == 0 and W.AskingDrivers and W.AskingDrivers() -- (2.9.15: drivers another one told of are being asked)
 	w.count:SetText(chanText or asking and W.L["Searching..."] or openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))
@@ -1160,7 +1160,7 @@ local function updateWhere(s, all)
 	end
 	local under, Eats = w.allBtn, W.Eats
 	if type(Eats) == "table" and type(Eats.WhereSlot) == "function" then under = Eats.WhereSlot(w, under, w.pay2:IsShown() and w.pay2 or go) end -- (the Mages delivering)
-	if UI.FlightMap then UI.FlightMap.WhereSlot(w, under, w.pay2:IsShown() and w.pay2 or go) UI.FlightMap.WhereChip(w) end
+	if UI.FlightMap then UI.FlightMap.WhereSlot(w, under, w.pay2:IsShown() and w.pay2 or go) end
 end
 
 local function buildGrab(s, home, sheet)
@@ -1630,14 +1630,6 @@ local function buildHome(body)
 				if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0 end
 				if footH > 0 then growContent(footY + footH + UI.LIST_PAD - 6) end
 			end
-			if UI.FlightMap then -- (2.7.0) a Stowaways-only row ends the page
-				local h = N(s.content:GetHeight()) or height
-				local view = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
-				-- a row lifted above the drivers keeps a page that fits fitting: a layout that changed it is run again
-				if UI.FlightMap.Settle(h, view) then s.flightAgain = true end
-				local th = UI.FlightMap.TailSlot(content, h, view)
-				if th > 0 then growContent(h + th) end
-			end
 		end
 		if deferForYou or #list > 0 or hiddenN > 0 then
 			placeBelowRows((s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0)
@@ -1905,16 +1897,7 @@ local function buildHome(body)
 		s.search.Hint()
 	end
 
-	-- (2.7.0) the layout, and once more when the room the Stowaway row takes above the drivers had to change
-	function s.update()
-		s.flightAgain = nil
-		runUpdate()
-		if s.flightAgain then
-			s.flightAgain = nil
-			runUpdate()
-			s.flightAgain = nil
-		end
-	end
+	function s.update() runUpdate() end
 
 	function s.tick() -- every 10 s while shown: the "Updated..." texts
 		local quietChanged = false

@@ -733,10 +733,6 @@ W.DEFAULTS = {
 	-- round two (every change fires "SETTINGS" with the key)
 	fx = "off",             -- effects: "full", "light" or "off"
 	plates = false,         -- crowns and badges over heads (nameplates)
-	ballerShades = false,   -- "Show my BALLER shades": the Gold Aviator Shades over your own head (and sent to others)
-	ballerOthers = false,   -- (2.8.2) "Show shades on other players"
-	glowMine = false,       -- (2.9.0) "Show my GLOW UP": off = tier 0 everywhere for this account (Drive.Glow keeps counting)
-	glowOthers = false,     -- (2.9.0) "Show GLOW UP on other players": the lights over other drivers' heads
 	xmasHat = false,        -- (2.9.0) "Christmas hat": Santa hat over Wyft players' heads on 24 & 25 Dec
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
 	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
@@ -789,7 +785,7 @@ W.DEFAULTS = {
 }
 
 -- 2.8.1 BALLER MODE: flat +5g tip (copper), the Gold Aviator Shades after a paid BALLER ride (2.8.2: 3 days of real
--- time, for every character on the account: W.db.ballerShadesUntil), and asset paths.
+-- time, for every character on the account: W.db.ballerShadesUntil), and the badge's picture.
 W.BALLER_TIP = 50000
 W.BALLER_HOUR_TIP = 25000 -- 2.9.1 WYFT HOUR: half-price BALLER tip (2g 50s)
 W.WUBER_HOUR_PRICE = 6700 -- 2.9.1 WYFT HOUR: fare cap (67s)
@@ -882,7 +878,6 @@ end
 W.BALLER_SHADES_SECS = 3 * 86400
 W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
 W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wyft\\Media\\badge_baller_silver"
-W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wyft\\Media\\fx\\baller_shades"
 W.XMAS_HAT_TEX = "Interface\\AddOns\\Wyft\\Media\\fx\\xmas_hat"
 
 -- 2.9.0 Christmas hat: server time decides 24 & 25 Dec (falls back to local date if server time is missing),
@@ -954,8 +949,6 @@ W.GLOW = {
 	NOVA_BACK = 6,         -- bars after SUPERNOVA burns out (BLAZING), and it builds again
 	TICK_CAP = 120,        -- most seconds one tick may add to the road clock
 	VER = "2.9.0",         -- the first Wyft that knows GLOW UP
-	TEX = "Interface\\AddOns\\Wyft\\Media\\fx\\glow_ui", -- the screens' atlas (rider sign, tier badges)
-	ART = "Interface\\AddOns\\Wyft\\Media\\fx\\glow_up\\", -- the over-head sheets (FX.Nameplates GL.SHEETS)
 	STARS = 5,             -- gold stars over every lit driver, at every tier (never fewer)
 	STAR_BOOST = 1.25,     -- the stars drawn this much bigger and brighter than the art's own size and light
 	MAX_PLATES = 8,        -- at most this many glows over heads at once (pooled)
@@ -1068,16 +1061,16 @@ local function quietPopups(db)
 	end
 	db.popupsOff = true
 end
--- The extras are off by default: sounds, effects, what is drawn over heads, suggestions, "riders are waiting" notes and Stowaways.
--- A player from before saved them as on, so they are switched off once; one the player turns on again stays on. The last three
+-- The extras are off by default: sounds, effects, what is drawn over heads, suggestions and "riders are waiting" notes.
+-- A player from before saved them as on, so they are switched off once; one the player turns on again stays on. The last two
 -- have no default to fill in (nil is on), so they are set here for a new player too. Driver sounds and the request ping keep their
 -- own choice: "Sounds" alone silences them, and brings them back.
 local function quietExtras(db)
 	if db.extrasOff == true then return end
-	for _, k in ipairs({ "sound", "fx", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "xmasHat", "suggestions" }) do
+	for _, k in ipairs({ "sound", "fx", "plates", "xmasHat", "suggestions" }) do
 		db[k] = W.DEFAULTS[k]
 	end
-	db.emblems, db.ridersWaiting, db.stowOff = false, false, true
+	db.emblems, db.ridersWaiting = false, false
 	db.extrasOff = true
 end
 function W.InitDB()
@@ -1094,10 +1087,9 @@ function W.InitDB()
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "classic" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
-	if type(db.ballerShades) ~= "boolean" then db.ballerShades = true end
-	if type(db.ballerOthers) ~= "boolean" then db.ballerOthers = true end
-	if type(db.glowMine) ~= "boolean" then db.glowMine = true end
-	if type(db.glowOthers) ~= "boolean" then db.glowOthers = true end
+	-- GLOW UP and the shades are gone from the screen, with no setting left. The message code still reads these to know that
+	-- nothing about them may be sent for this player, so they are off at every login.
+	db.ballerShades, db.ballerOthers, db.glowMine, db.glowOthers = false, false, false, false
 	if type(db.xmasHat) ~= "boolean" then db.xmasHat = true end
 	if not had then
 		db.coach = true

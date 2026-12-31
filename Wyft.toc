@@ -214,12 +214,3 @@ UI\Eats\Shop.lua
 UI\Eats\Handover.lua
 UI\Eats\Tracker.lua
 UI\Eats\Offer.lua
-Stow\Core.lua
-Stow\Data.lua
-Stow\Timetable.lua
-Stow\Here.lua
-Stow\List.lua
-Stow\Games.lua
-UI\Stow\Card.lua
-UI\Stow\Stage.lua
-UI\Stow\List.lua
