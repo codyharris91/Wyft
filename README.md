@@ -1,30 +1,42 @@
 # Wyft
 
-Call a summon like a ride on WoW Forever: see which Warlocks are online, where they are and their price.
+## CurseForge: coming soon
 
-Wyft is a fork of [Wuber](https://www.curseforge.com/wow/addons/wuber) 2.9.31 by Anita Lift, under GPL-3.0.
-It uses the same network, so Wyft and Wuber players can see and book each other.
+**CurseForge is still pending.** We've reached out, and with the holiday backlog it could take another day or two.
 
-**Only run one of the two at a time.**
+**This will be the link once it's active:** https://www.curseforge.com/wow/addons/wyft-summon
 
-## What Wyft changes (modified 29 Dec 2026)
+Other "Wyft" addons on CurseForge aren't from us, and we can't vouch for them.
 
-- No VIG: the signed key, its badge and its place above cheaper drivers are gone.
-- No founder perks: no special characters, crown, tie-break or private directory.
-- No starter list of driver names that are contacted first.
-- No hidden lists: the lists that hid named characters or their summon counts are gone.
-- No "newer Wuber" notices.
+## Download it now
 
-## What stays the same
+- **[Wago](https://addons.wago.io/addons/wyft)**
+- **[GitHub](https://github.com/tidewarden/Wyft/releases/latest):** download the `Wyft-…-forever.zip` file and unzip it into `_forever_\Interface\AddOns`.
 
-- Your favourites come first, because you picked them.
-- WUBER HOUR (shown as WYFT HOUR): during that hour, any driver who opts into the price cap is listed first.
+## What is Wyft?
 
-## Limits
+Call a summon like a ride on WoW Forever: see which Warlocks are online, where they are and what they charge, then book one with a click. Warlocks can drive too.
 
-- Players still on Wuber see Wuber's ranking.
-- Chat lines tagged `[Wuber]` keep that tag so both addons recognise them.
+## Does it need Wuber?
+
+No. Wyft has its own channels and uses Wuber's alongside them. You can still see and book people who haven't switched, and Wyft keeps working as they move over.
+
+## What's changed since forking Wuber
+
+- **No VIG:** the badge and the spot above cheaper drivers are gone.
+- **No founder perks:** no special crown, tie-breaks or private directory.
+- **No built-in list** of drivers who get contacted first.
+- **No hidden lists** of names.
+- **No minimum price:** drivers can even summon for free.
+- **Simple order:** your own favourites, then the cheapest. Drivers who recently let you down go lower.
+- **Earnings by destination:** drivers can see what they earn in each place.
+
+Players still on Wuber see Wuber's own order.
 
 ## Coming from Wuber
 
-Log in once with both Wuber and Wyft enabled. Wyft copies your achievements, ride history, favourites and driver stats. Then disable Wuber yourself.
+Don't delete it just yet. Log in once with both addons on, and Wyft copies your ride history, favourites, achievements and driver stats. Then turn Wuber off, and only run one of the two at a time.
+
+## License
+
+Wyft is a fork of [Wuber](https://www.curseforge.com/wow/addons/wuber) 2.9.31 by Anita Lift, modified since 29 December 2026. It's open source under [GPL-3.0](LICENSE). Copyright notices and third-party credits are in [NOTICE](NOTICE).

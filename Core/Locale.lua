@@ -12,7 +12,7 @@
 -- Standalone: yes
 -- Test: tests/locale/gate_test.lua
 -- From: Polestar (addon/Polestar/Core/Init.lua "Translations", Core/Locale.lua and Theme/Theme.lua ScriptFont),
---   Copyright (c) 2026 The Polestar authors, GPL-3.0 (see docs/THIRD-PARTY.md).
+--   Copyright (c) 2026 The Polestar authors, GPL-3.0 (see NOTICE).
 --   Modified for Wuber: one Lua file per language inside the Wuber folder instead of a load-on-demand addon per
 --   language; the client's language only, behind the language gate (Locale.ON, below); esMX falls back to esES; W.Format with its
 --   own %n$ positions so the fake game (plain Lua 5.1) and the client run the same code; W.Plural with each
