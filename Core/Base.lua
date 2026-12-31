@@ -722,7 +722,7 @@ W.DEFAULTS = {
 	minimapHidden = false,
 	pos = nil,              -- the window's place: { point, relPoint, x, y }
 	scale = nil,            -- nil: fits the screen (W.AutoScale)
-	sound = true,
+	sound = false,
 	soundMaster = false,    -- true: Wyft's sounds play on the Master channel
 	leadSound = true,       -- the sound for a new chat request
 	driverSounds = "all",   -- driver sounds: "all", "fares" (fares only), or "off"
@@ -731,13 +731,13 @@ W.DEFAULTS = {
 	rides = {},             -- the rider's trip history, newest last, at most 100 (W.AddTrip)
 	chars = {},             -- per character (W.Char()): driver settings
 	-- round two (every change fires "SETTINGS" with the key)
-	fx = "full",            -- effects: "full", "light" or "off"
-	plates = true,          -- crowns and badges over heads (nameplates)
-	ballerShades = true,    -- "Show my BALLER shades": the Gold Aviator Shades over your own head (and sent to others)
-	ballerOthers = true,    -- (2.8.2) "Show shades on other players"
-	glowMine = true,        -- (2.9.0) "Show my GLOW UP": off = tier 0 everywhere for this account (Drive.Glow keeps counting)
-	glowOthers = true,      -- (2.9.0) "Show GLOW UP on other players": the lights over other drivers' heads
-	xmasHat = true,         -- (2.9.0) "Christmas hat": Santa hat over Wyft players' heads on 24 & 25 Dec
+	fx = "off",             -- effects: "full", "light" or "off"
+	plates = false,         -- crowns and badges over heads (nameplates)
+	ballerShades = false,   -- "Show my BALLER shades": the Gold Aviator Shades over your own head (and sent to others)
+	ballerOthers = false,   -- (2.8.2) "Show shades on other players"
+	glowMine = false,       -- (2.9.0) "Show my GLOW UP": off = tier 0 everywhere for this account (Drive.Glow keeps counting)
+	glowOthers = false,     -- (2.9.0) "Show GLOW UP on other players": the lights over other drivers' heads
+	xmasHat = false,        -- (2.9.0) "Christmas hat": Santa hat over Wyft players' heads on 24 & 25 Dec
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
 	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
@@ -775,7 +775,7 @@ W.DEFAULTS = {
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wyft may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
-	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
+	suggestions = false,    -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
 	mageTip = true,         -- (2.7.7) "Mage tip" (UI.Bird, under Wyft Eats in Settings): the card that tells a Mage they can deliver with Wyft Eats
 	helperCardLaterAt = nil, -- "Get Wyft Helper" card (UI.Bird): time() when "Not now" was clicked (3 days)
 	helperCardOff = false,  -- "Get Wyft Helper" card (UI.Bird): true once "Don't show again" was clicked
@@ -1068,11 +1068,24 @@ local function quietPopups(db)
 	end
 	db.popupsOff = true
 end
+-- The extras are off by default: sounds, effects, what is drawn over heads, suggestions, "riders are waiting" notes and Stowaways.
+-- A player from before saved them as on, so they are switched off once; one the player turns on again stays on. The last three
+-- have no default to fill in (nil is on), so they are set here for a new player too. Driver sounds and the request ping keep their
+-- own choice: "Sounds" alone silences them, and brings them back.
+local function quietExtras(db)
+	if db.extrasOff == true then return end
+	for _, k in ipairs({ "sound", "fx", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "xmasHat", "suggestions" }) do
+		db[k] = W.DEFAULTS[k]
+	end
+	db.emblems, db.ridersWaiting, db.stowOff = false, false, true
+	db.extrasOff = true
+end
 function W.InitDB()
 	if type(WyftDB) ~= "table" then WyftDB = {} end
 	local db = WyftDB
 	local had = next(db) ~= nil -- saved data from before this load
 	quietPopups(db)
+	quietExtras(db)
 	fill(db, W.DEFAULTS)
 	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked", "vigProofs" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
